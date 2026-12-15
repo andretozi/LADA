@@ -6,14 +6,23 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 
 | Arquivo | O que faz |
 |---|---|
-| `IguanaViva.tsx` | Mascote 3D que segue o cursor, escala o cipó, tropeça e cai (Início) |
-| `Menu.tsx` | Menu fixo, item ativo sublinhado, tela cheia no celular, voltar ao topo |
-| `EstanteLivros.tsx` | Integrantes como livros: lombada com nome e cargo, abre com foto e bio (Quem Somos) |
+| `Paisagem.tsx` | Fundo do site: uma mata só, do amanhecer à noite, que muda com a rolagem, com neblina e vaga-lumes |
+| `Abertura.tsx` | O nome LADA atrás das copas, com profundidade na rolagem e no cursor |
+| `Menu.tsx` | Menu de vidro flutuante com o selo da LADA e lente que desliza entre os itens |
+| `IguanaViva.tsx` + `iguana.bin` | Iguana 3D pequena que anda pela tela, segue o cursor, escala, tropeça e cai |
+| `EstanteLivros.tsx` | Estante com várias prateleiras: cada integrante é um livro, que abre e folheia para a frente e para trás |
+| `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural |
+| `Agenda.tsx` | Folhinha de parede, ano por estações e mês clicável, com botão que salva a data (.ics) |
 | `Acervo.tsx` | Busca e filtros da produção científica, com citação para copiar |
-| `GloboFotos.tsx` | Planeta Terra com as fotos dos eventos em órbita (Eventos) |
-| `Agenda.tsx` | Calendário do mês, próximas atividades e botão "+ Agenda" (.ics) |
+| `FundoSecao.tsx` | Fundo de seção com bordas que se dissolvem em névoa |
+
+`iguana.bin` é o modelo 3D, carregado pelo site ao vivo direto deste repositório (jsDelivr). Não apague. Para refazer o modelo: `ferramentas/iguana-malha.py`.
 
 No Framer, cada componente tem campos no painel da direita: não é preciso mexer no código para trocar nomes, fotos, datas ou PDFs.
+
+## Artes (`arte/`)
+
+Madeira, lombadas, capas, miolo de papel, folhinha e copas das árvores usadas nos componentes. As fotos de fundo (serra, mata, rio, noite, clareira) foram geradas por IA e ficam no projeto do Framer.
 
 ## Marca (`marca/`)
 

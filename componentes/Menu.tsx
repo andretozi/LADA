@@ -1,97 +1,153 @@
-// Menu fixo da LADA: rolagem suave, item ativo sublinhado, tela cheia no celular e botão de voltar ao topo.
+// Menu de vidro da LADA: cápsula flutuante que refrata o fundo, com uma lente que desliza entre os itens.
+// Inspirado no "Optic Glass Navbar" (Framer Marketplace); código próprio, com o selo da LADA.
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
-const PADRAO = [["Início", "inicio"], ["A Liga", "a-liga"], ["Quem Somos", "quem-somos"], ["Produção Científica", "producao"], ["Eventos", "eventos"], ["Agenda", "agenda"], ["Contato", "contato"]].map(([label, id]) => ({ label, id }))
-const CTA = { label: "Faça parte", id: "faca-parte" }
-interface Item { label: string; id: string }
-interface Props { logo?: { src?: string }; items: Item[]; cta: Item; instagram?: string; dark: string; style?: React.CSSProperties }
+interface Item { label: string; link?: string }
+interface Props { logo?: { src?: string; alt?: string }; items: Item[]; cta?: Item; instagram?: string; claras?: string; style?: React.CSSProperties }
+const ancora = (l?: string) => (l && l.includes("#") ? l.split("#")[1] : "")
+
+// mapa de refração: só a borda da cápsula entorta o que está atrás, como uma lente
+function mapa(w: number, h: number, r: number, borda: number) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h
+    const x = c.getContext("2d")!, im = x.createImageData(w, h), d = im.data
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const px = i + 0.5 - w / 2, py = j + 0.5 - h / 2, qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r)
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0), l = Math.hypot(ox, oy), dist = r - (l + Math.min(Math.max(qx, qy), 0))
+        let nx = 0, ny = 0
+        if (qx > 0 && qy > 0 && l) { nx = (ox / l) * Math.sign(px); ny = (oy / l) * Math.sign(py) } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py)
+        const t = Math.max(0, 1 - dist / borda), f = t * t * (3 - 2 * t), k = (j * w + i) * 4
+        d[k] = 128 - nx * f * 127; d[k + 1] = 128 - ny * f * 127; d[k + 2] = 128; d[k + 3] = 255
+    }
+    x.putImageData(im, 0, 0)
+    return c.toDataURL()
+}
 
 /**
- * Menu LADA
- * @framerSupportedLayoutWidth any-prefer-fixed
+ * Menu de vidro
+ * @framerSupportedLayoutWidth fixed
  * @framerSupportedLayoutHeight fixed
+ * @framerIntrinsicHeight 96
  */
-export default function MenuLada({ logo, items = PADRAO, cta = CTA, instagram, dark = "", style }: Props) {
-    const raiz = React.useRef<HTMLDivElement>(null)
-    const [w, setW] = React.useState(1200), [ativo, setAtivo] = React.useState(items[0]?.id || ""), [topo, setTopo] = React.useState(true), [aberto, setAberto] = React.useState(false), [pronto, setPronto] = React.useState(false)
-    const vivo = RenderTarget.current() !== RenderTarget.canvas
-    const todos = [...items, cta].filter(Boolean)
-    const escuros = dark.split(",").map((s) => s.trim())
-    const claro = !topo && !escuros.includes(ativo)
-
+export default function MenuLada({ logo, items = [], cta, instagram, claras = "producao, faca-parte, contato", style }: Props) {
+    const estatico = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
+    const raiz = React.useRef<HTMLElement>(null), lista = React.useRef<HTMLDivElement>(null)
+    const [w, setW] = React.useState(1200), [aberto, setAberto] = React.useState(false), [ativo, setAtivo] = React.useState(""), [sobre, setSobre] = React.useState(-1)
+    const [claro, setClaro] = React.useState(false), [rolou, setRolou] = React.useState(false), [lente, setLente] = React.useState<{ x: number; w: number } | null>(null), [filtro, setFiltro] = React.useState<{ url: string; w: number; h: number } | null>(null)
+    const [pronto, setPronto] = React.useState(false)
+    const cel = w < 1040
+    const links = items.filter((i) => ancora(i.link) !== "inicio")
+    const iAtivo = links.findIndex((i) => ancora(i.link) === ativo)
+    React.useLayoutEffect(() => {
+        const el = raiz.current; if (!el) return
+        const m = () => setW(el.offsetWidth); m(); const o = new ResizeObserver(m); o.observe(el); return () => o.disconnect()
+    }, [])
+    // cápsula: gera o mapa de refração no tamanho exato (Chrome e Edge; nos demais fica o desfoque)
+    const vidro = React.useRef<HTMLDivElement>(null)
     React.useEffect(() => {
-        setPronto(true); const el = raiz.current; if (!el) return
-        const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(el)
-        if (!vivo) return () => ro.disconnect()
-        const ler = () => {
-            setTopo(window.scrollY < 40); let a = todos[0]?.id
-            todos.map((t) => ({ id: t.id, y: document.getElementById(t.id)?.getBoundingClientRect().top ?? 1e9 })).sort((p, q) => p.y - q.y).forEach((s) => { if (s.y < window.innerHeight * 0.4) a = s.id })
-            if (window.scrollY + window.innerHeight > document.documentElement.scrollHeight - 8 && document.getElementById("contato")) a = "contato"
-            setAtivo(a)
-        }
-        let r = 0; const f = () => { if (!r) r = requestAnimationFrame(() => { r = 0; ler() }) }
-        ler(); window.addEventListener("scroll", f, { passive: true }); window.addEventListener("resize", f)
-        return () => { ro.disconnect(); cancelAnimationFrame(r); window.removeEventListener("scroll", f); window.removeEventListener("resize", f) }
-    }, [items, cta, vivo])
+        setPronto(true); const el = vidro.current; if (!el || estatico) return
+        const cr = /Chrom(e|ium)\//.test(navigator.userAgent); if (!cr) return
+        const m = () => { const a = Math.round(el.offsetWidth), b = Math.round(el.offsetHeight); if (a > 40 && b > 20) setFiltro({ url: mapa(a, b, Math.min(b / 2, 34), 20), w: a, h: b }) }
+        m(); let t: any; const o = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(m, 120) }); o.observe(el); return () => { o.disconnect(); clearTimeout(t) }
+    }, [cel])
+    // item da vez e tom do vidro conforme a seção
+    React.useEffect(() => {
+        if (estatico) return
+        const cl = claras.split(",").map((s) => s.trim()); let raf = 0
+        const ids = ["inicio", ...items.map((i) => ancora(i.link)), ancora(cta?.link)].filter((v, i, a) => v && a.indexOf(v) === i)
+        const ve = () => { raf = 0; const meio = window.innerHeight * 0.42; let at = "", tom = ""; let mt = -1e9, mm = -1e9
+            for (const id of ids) { const e = document.getElementById(id); if (!e) continue; const t = e.getBoundingClientRect().top; if (t <= meio && t > mt) { mt = t; at = id } if (t <= 60 && t > mm) { mm = t; tom = id } }
+            setAtivo(at); setClaro(cl.includes(tom)); setRolou(window.scrollY > window.innerHeight * 0.9) }
+        const ag = () => { if (!raf) raf = requestAnimationFrame(ve) }
+        ve(); window.addEventListener("scroll", ag, { passive: true }); window.addEventListener("resize", ag)
+        return () => { window.removeEventListener("scroll", ag); window.removeEventListener("resize", ag); cancelAnimationFrame(raf) }
+    }, [items, claras, cta])
+    // lente desliza até o item apontado ou ativo
+    const foco = sobre >= 0 ? sobre : iAtivo
+    React.useLayoutEffect(() => {
+        const e = lista.current?.querySelectorAll<HTMLElement>("a")[foco]
+        setLente(foco >= 0 && e ? { x: e.offsetLeft, w: e.offsetWidth } : null)
+    }, [foco, w, pronto])
     React.useEffect(() => {
         if (!aberto) return
-        const o = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"
-        const k = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false); window.addEventListener("keydown", k)
+        const k = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false), o = document.documentElement.style.overflow
+        document.documentElement.style.overflow = "hidden"; window.addEventListener("keydown", k)
         return () => { document.documentElement.style.overflow = o; window.removeEventListener("keydown", k) }
     }, [aberto])
-
-    const ir = (e: React.MouseEvent, id: string) => {
-        const n = document.getElementById(id); if (!n || !vivo) return
-        e.preventDefault(); setAberto(false); document.documentElement.style.overflow = ""
-        const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        window.scrollTo({ top: id === items[0]?.id ? 0 : n.getBoundingClientRect().top + window.scrollY - (raiz.current?.offsetHeight || 76) + 1, behavior: calmo ? "auto" : "smooth" })
-        history.replaceState(null, "", `#${id}`)
-    }
-    const cor = claro || aberto === false && claro ? "#173323" : "#F4EFE3", mob = w < 1080
-    const insta = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17" cy="7" r=".9" fill="currentColor" /></svg>
-    const marca = (
-        <a href={`#${items[0]?.id}`} onClick={(e) => ir(e, items[0]?.id)} aria-label="LADA, início" style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", textDecoration: "none" }}>
-            {logo?.src && <img src={logo.src} alt="" width={48} height={48} style={{ display: "block", borderRadius: 99 }} />}
-            <span style={{ font: `600 28px/1 ${SERIF}`, letterSpacing: ".14em" }}>LADA</span>
-        </a>
-    )
+    const tinta = claro ? "rgba(16,38,26,.74)" : "rgba(16,38,26,.4)"
+    const bf = filtro ? `url(#lada-vidro) blur(3px) saturate(1.35)` : "blur(18px) saturate(1.35)"
+    const selo = <span style={{ width: 42, height: 42, borderRadius: "50%", overflow: "hidden", flex: "none", boxShadow: "0 0 0 1px rgba(227,200,143,.55), 0 4px 12px rgba(0,0,0,.28)", background: "#173323" }}>{logo?.src && <img src={logo.src} alt="" width={42} height={42} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />}</span>
     return (
-        <div ref={raiz} style={{ width: "100%", height: "100%", ...style }}>
-            <style>{`.lada-m a:focus-visible,.lada-m button:focus-visible{outline:2px solid #BF9B5E;outline-offset:4px}.lada-l::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;background:#7AA45E;transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.2,.8,.2,1)}.lada-l[aria-current]::after,.lada-l:hover::after{transform:scaleX(1)}`}</style>
-            <nav className="lada-m" aria-label="Principal" style={{ height: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, padding: mob ? "0 16px" : "0 40px", color: cor, background: topo ? "transparent" : claro ? "rgba(244,239,227,.95)" : "rgba(19,43,29,.94)", transition: "background .35s,color .35s", borderBottom: `1px solid ${topo ? "transparent" : claro ? "rgba(23,51,35,.14)" : "rgba(191,155,94,.28)"}` }}>
-                {marca}
-                {!mob && <div style={{ display: "flex", alignItems: "center", gap: w < 1240 ? 20 : 28 }}>
-                    {items.map((i) => <a key={i.id} className="lada-l" aria-current={ativo === i.id ? "true" : undefined} href={`#${i.id}`} onClick={(e) => ir(e, i.id)} style={{ position: "relative", font: `500 16px/44px ${SANS}`, color: "inherit", textDecoration: "none", whiteSpace: "nowrap" }}>{i.label}</a>)}
-                </div>}
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    {!mob && instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram da LADA" style={{ width: 44, height: 44, display: "grid", placeItems: "center", color: "inherit" }}>{insta}</a>}
-                    {cta && w > 420 && <a href={`#${cta.id}`} onClick={(e) => ir(e, cta.id)} style={{ font: `500 16px/44px ${SANS}`, padding: "0 22px", borderRadius: 99, background: claro ? "#173323" : "#F4EFE3", color: claro ? "#F4EFE3" : "#173323", textDecoration: "none", whiteSpace: "nowrap", transition: "background .35s,color .35s" }}>{cta.label}</a>}
-                    {mob && <button aria-label="Abrir menu" aria-expanded={aberto} onClick={() => setAberto(true)} style={{ width: 48, height: 48, border: 0, background: "transparent", color: "inherit", cursor: "pointer", display: "grid", placeItems: "center" }}><svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M3 8h18M3 16h18" /></svg></button>}
-                </div>
-            </nav>
-            {pronto && vivo && createPortal(<>
-                <a href={`#${items[0]?.id}`} onClick={(e) => ir(e, items[0]?.id)} aria-label="Voltar ao topo" tabIndex={topo ? -1 : 0} style={{ position: "fixed", right: 20, bottom: 20, zIndex: 60, width: 52, height: 52, borderRadius: 99, background: "#7AA45E", color: "#10261a", display: "grid", placeItems: "center", opacity: topo ? 0 : 1, transform: `translateY(${topo ? 16 : 0}px)`, pointerEvents: topo ? "none" : "auto", transition: "opacity .3s,transform .3s" }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg></a>
-                {aberto && <div className="lada-m" role="dialog" aria-modal="true" aria-label="Menu" style={{ position: "fixed", inset: 0, zIndex: 900, background: "#173323", color: "#F4EFE3", padding: "14px 16px 28px", display: "flex", flexDirection: "column", overflowY: "auto" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>{marca}<button autoFocus aria-label="Fechar menu" onClick={() => setAberto(false)} style={{ width: 48, height: 48, border: 0, background: "transparent", color: "inherit", font: `300 34px/1 ${SANS}`, cursor: "pointer" }}>×</button></div>
-                    <div style={{ margin: "26px 0" }}>{items.map((i) => <a key={i.id} href={`#${i.id}`} onClick={(e) => ir(e, i.id)} style={{ display: "block", font: `500 31px/1 ${SERIF}`, color: ativo === i.id ? "#E3C78F" : "inherit", textDecoration: "none", padding: "15px 0", borderBottom: "1px solid rgba(244,239,227,.16)" }}>{i.label}</a>)}</div>
-                    {cta && <a href={`#${cta.id}`} onClick={(e) => ir(e, cta.id)} style={{ font: `500 18px/56px ${SANS}`, textAlign: "center", borderRadius: 99, background: "#F4EFE3", color: "#173323", textDecoration: "none" }}>{cta.label}</a>}
-                    {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "center", font: `400 16px/56px ${SANS}`, color: "inherit", textDecoration: "none" }}>{insta} Instagram</a>}
-                </div>}
-            </>, document.body)}
-        </div>
+        <nav ref={raiz} aria-label="Principal" className="lada-menu" style={{ position: "relative", width: "100%", height: "100%", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: cel ? "12px 14px" : "18px 24px", boxSizing: "border-box", pointerEvents: "none", ...style }}>
+            <style>{`
+.lada-menu a,.lada-menu button,.lada-gaveta a,.lada-gaveta button{-webkit-tap-highlight-color:transparent}
+.lada-menu a:focus-visible,.lada-menu button:focus-visible,.lada-gaveta a:focus-visible,.lada-gaveta button:focus-visible,.lada-topo:focus-visible{outline:2px solid #E3C78F;outline-offset:3px}
+.lada-cta{position:relative;overflow:hidden;transition:transform .2s cubic-bezier(.2,.7,.2,1),filter .2s}.lada-cta:hover{filter:brightness(1.07)}.lada-cta:active{transform:scale(.97)}
+.lada-gaveta a.gr{transition:color .2s,padding .25s cubic-bezier(.2,.7,.2,1)}.lada-gaveta a.gr:hover{color:#E3C78F;padding-left:10px}
+.lada-topo{transition:opacity .25s,background .2s}.lada-topo:hover{background:rgba(16,38,26,.85)!important}`}</style>
+            {filtro && (
+                <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+                    <filter id="lada-vidro" x="0" y="0" width={filtro.w} height={filtro.h} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                        <feImage href={filtro.url} x="0" y="0" width={filtro.w} height={filtro.h} result="m" preserveAspectRatio="none" />
+                        <feDisplacementMap in="SourceGraphic" in2="m" scale="46" xChannelSelector="R" yChannelSelector="G" />
+                    </filter>
+                </svg>
+            )}
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: cel ? 10 : 22, width: cel ? "100%" : "auto", height: 62, padding: "0 9px 0 10px", boxSizing: "border-box", pointerEvents: "auto" }}>
+                <div ref={vidro} aria-hidden style={{ position: "absolute", inset: 0, borderRadius: 34, WebkitBackdropFilter: "blur(18px) saturate(1.35)", backdropFilter: bf, background: `linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 42%,rgba(255,255,255,.07)),${tinta}`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.14),inset 1px 0 0 rgba(255,255,255,.12),inset -1px 0 0 rgba(255,255,255,.12),0 14px 38px -12px rgba(4,14,8,.55)", transition: "background .5s" }} />
+                <a href="#inicio" aria-label="LADA, ir para o início" style={{ position: "relative", display: "flex", alignItems: "center", gap: 11, textDecoration: "none", color: "#F4EFE3", paddingRight: 4 }}>
+                    {selo}<span style={{ font: `600 25px/1 ${SERIF}`, letterSpacing: ".03em" }}>LADA</span>
+                </a>
+                {!cel && (
+                    <div ref={lista} onMouseLeave={() => setSobre(-1)} style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                        <span aria-hidden style={{ position: "absolute", left: 0, top: "50%", height: 42, marginTop: -21, width: lente ? lente.w : 60, transform: `translateX(${lente ? lente.x : 0}px)`, opacity: lente ? 1 : 0, borderRadius: 21, background: "linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.08) 55%,rgba(255,255,255,.18))", boxShadow: "inset 0 1px 1px rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.28),inset 0 0 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.2)", transition: "transform .5s cubic-bezier(.3,1.35,.5,1),width .4s cubic-bezier(.3,1.2,.5,1),opacity .25s" }} />
+                        {links.map((i, n) => (
+                            <a key={n} href={i.link} onMouseEnter={() => setSobre(n)} onFocus={() => setSobre(n)} onBlur={() => setSobre(-1)} aria-current={iAtivo === n ? "location" : undefined}
+                                style={{ position: "relative", font: `500 16px/42px ${SANS}`, color: "#F4EFE3", textDecoration: "none", padding: "0 16px", whiteSpace: "nowrap", textShadow: "0 1px 8px rgba(8,20,13,.45)" }}>{i.label}</a>
+                        ))}
+                    </div>
+                )}
+                {cel && <span style={{ flex: 1 }} />}
+                {cta && <a className="lada-cta" href={cta.link} style={{ font: `600 16px/44px ${SANS}`, padding: cel ? "0 18px" : "0 24px", borderRadius: 24, color: "#10261A", textDecoration: "none", whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#D9B574 52%,#C6A062)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 3px rgba(94,60,20,.28),0 6px 16px -6px rgba(0,0,0,.5)" }}>{cta.label}</a>}
+                {cel && (
+                    <button type="button" onClick={() => setAberto(true)} aria-label="Abrir menu" aria-expanded={aberto} style={{ position: "relative", width: 44, height: 44, borderRadius: "50%", border: 0, background: "rgba(255,255,255,.12)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", color: "#F4EFE3", display: "grid", placeItems: "center", cursor: "pointer" }}>
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M3 6.5h14M3 13.5h14" /></svg>
+                    </button>
+                )}
+            </div>
+            {pronto && !estatico && createPortal(
+                <>
+                    {aberto && (
+                        <div className="lada-gaveta" role="dialog" aria-modal="true" aria-label="Menu" style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(12,29,20,.82)", WebkitBackdropFilter: "blur(24px)", backdropFilter: "blur(24px)", color: "#F4EFE3", display: "flex", flexDirection: "column", padding: "14px 22px 28px", overflowY: "auto" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 60 }}>
+                                <span style={{ display: "flex", alignItems: "center", gap: 11, font: `600 25px/1 ${SERIF}` }}>{selo}LADA</span>
+                                <button type="button" autoFocus onClick={() => setAberto(false)} aria-label="Fechar menu" style={{ width: 46, height: 46, borderRadius: "50%", border: "1px solid rgba(244,239,227,.35)", background: "transparent", color: "inherit", display: "grid", placeItems: "center", cursor: "pointer" }}><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m3 3 12 12M15 3 3 15" /></svg></button>
+                            </div>
+                            <div style={{ margin: "auto 0", padding: "20px 0" }}>{links.map((i, n) => <a key={n} className="gr" href={i.link} onClick={() => setAberto(false)} style={{ display: "block", font: `500 clamp(34px,9.4vw,46px)/1.36 ${SERIF}`, color: iAtivo === n ? "#E3C78F" : "#F4EFE3", textDecoration: "none" }}>{i.label}</a>)}</div>
+                            <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+                                {cta && <a href={cta.link} onClick={() => setAberto(false)} style={{ font: `600 17px/50px ${SANS}`, padding: "0 28px", borderRadius: 26, color: "#10261A", background: "#E3C78F", textDecoration: "none" }}>{cta.label}</a>}
+                                {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" style={{ font: `500 17px ${SANS}`, color: "#F4EFE3", textUnderlineOffset: 5 }}>Instagram</a>}
+                            </div>
+                        </div>
+                    )}
+                    <a href="#inicio" className="lada-topo" aria-label="Voltar ao topo" title="Voltar ao topo" style={{ position: "fixed", right: 18, bottom: 70, zIndex: 31, width: 44, height: 44, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(16,38,26,.5)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", border: "1px solid rgba(244,239,227,.28)", color: "#F4EFE3", opacity: rolou ? 0.85 : 0, pointerEvents: rolou ? "auto" : "none", visibility: rolou ? "visible" : "hidden" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg></a>
+                </>,
+                document.body
+            )}
+        </nav>
     )
 }
 
-const it = (label: string, id: string) => ({ label, id })
-const item: any = { label: { type: ControlType.String, title: "Nome" }, id: { type: ControlType.String, title: "ID da seção" } }
+const item = { label: { type: ControlType.String, title: "Nome", defaultValue: "Item" }, link: { type: ControlType.Link, title: "Link" } } as const
+const it = (label: string, id: string) => ({ label, link: `/#${id}` })
+MenuLada.displayName = "Menu de vidro"
 addPropertyControls(MenuLada, {
     logo: { type: ControlType.ResponsiveImage, title: "Selo" },
-    items: { type: ControlType.Array, title: "Itens", control: { type: ControlType.Object, controls: item }, defaultValue: [it("Início", "inicio"), it("A Liga", "a-liga"), it("Quem Somos", "quem-somos"), it("Produção Científica", "producao"), it("Eventos", "eventos"), it("Agenda", "agenda"), it("Contato", "contato")] },
+    items: { type: ControlType.Array, title: "Itens", control: { type: ControlType.Object, controls: item }, defaultValue: [it("A Liga", "a-liga"), it("Quem Somos", "quem-somos"), it("Produção", "producao"), it("Eventos", "eventos"), it("Agenda", "agenda"), it("Contato", "contato")] },
     cta: { type: ControlType.Object, title: "Destaque", controls: item, defaultValue: it("Faça parte", "faca-parte") },
     instagram: { type: ControlType.Link, title: "Instagram" },
-    dark: { type: ControlType.String, title: "Seções escuras", defaultValue: "inicio, eventos, agenda, contato", description: "IDs em que o menu fica escuro" },
+    claras: { type: ControlType.String, title: "Seções claras", defaultValue: "producao, faca-parte, contato", description: "IDs em que o vidro escurece para o texto continuar legível." },
 })

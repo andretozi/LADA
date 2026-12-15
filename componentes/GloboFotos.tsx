@@ -1,53 +1,116 @@
-// Globo da LADA: a Terra em pontos com as fotos dos eventos em órbita.
-// Arraste, role a página ou clique em uma foto para abrir o álbum.
+// Globo de fotos: a esfera é feita só das fotos. Ao rolar, elas chegam voando e montam o globo, que gira e se aproxima.
+// Arraste para girar (com inércia), clique para abrir, ou veja tudo em mural.
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
-// Continentes: grade de 2,5 graus (Natural Earth, domínio público), 1 bit por célula
-const TERRA = ".000000000ff9ffffe.000000133fcfffff000700000000c.00000129900fffff00000000e001f8.000003c034003fff00000006007ff8008.8040007c6fe01ffe000000061dfffff7f8.07ffffd43b381ff80001fe05ebffffffffff.f3fffffffc3e1fc04007fd3fffffffffffff.00fffffff51c1f00800f7ffffffffffffffe.03ffffffc0600e00003e7ffffffffffffef8.01e07fffe07e0000003e7fffffffffff808.00801ffff87e00000214fffffffffffe038.00000ffffeff80000d1fffffffffffff03.000007ffffffc00003ffffffffffffff.000003fffff4e00003ffffffffffffff.000003fffffc000001fff5f7fffffffe.000003fffff0000001ebe0effffffffc4.000003ffffe000000f86f6f3fffffff08.000001ffffc000000f029ff3fffffe208.000001ffffc0000000f007ffffffff13.0000007fff80000007f003ffffffff04.0000005ffe0000000ffeebffffffff8.0000003fc10000000fffffefffffff8.0000000f810000003ffffdf3ffffff.00000007800000003ffffdfe1ffffe8.00000003880000007ffffeff0fe7e.00000003d81800003ffffefe07c3d.00000000780000007fffff780781e08.000000000e0000007fffffe00301f0c.00000000002800003fffff9003016.00000000017f00001ffffff00001002.00000000007f80000fbffff000808.00000000007ff000000fffe0000186.0000000000fff000000fffc00000ce.0000000000fffc00000fff800000ce8c.0000000000ffff80000fff0000004083c.0000000000ffffc00007ff0000002001e.0000000000ffffc00007ff00000001a08.00000000007fff800007ff.00000000007fff000007ff100000000c.00000000001fff000007ff300000007e4.00000000000fff000007fc300000007fe.00000000000fff000007fc60000003fff.00000000000ffc000003fc60000007fff.00000000000ff8000003f800000007fff8.00000000001ff0000001f800000003fff8.00000000001ff0000001f000000003fff8.00000000001fe0000001c000000003c3f8.00000000001f80000000000000000000f.00000000001f000000000000000000002002.00000000003c000000000000000000002004.00000000001c000000000000000000000008.00000000003800000000000000000000001.000000000038.0000000000308.000000000018....0000000000008"
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
-const pontos: number[] = []
-TERRA.split(".").forEach((linha, j) => {
-    const lat = ((83.75 - j * 2.5) * Math.PI) / 180, passo = Math.max(1, Math.round(1 / Math.max(0.12, Math.cos(lat))))
-    for (let i = 0; i < linha.length * 4; i++) {
-        if (i % passo || !(parseInt(linha[i >> 2], 16) & (8 >> (i & 3)))) continue
-        const lon = ((-180 + (i + 0.5) * 2.5) * Math.PI) / 180
-        pontos.push(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon))
-    }
-})
+const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"
+interface Foto { image?: { src?: string; srcSet?: string; alt?: string }; album: string; date: string; caption: string; credit: string }
+interface Props { photos: Foto[]; titulo: string; dica: string; spin: number; scroll: number; style?: React.CSSProperties }
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+const ease = (t: number) => t * t * (3 - 2 * t)
+const sai = (t: number) => 1 - Math.pow(1 - t, 3)
+const acaso = (i: number, k = 0) => { const t = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return t - Math.floor(t) }
+const menor = (src: string, w: number) => (src.includes("framerusercontent.com") ? `${src.split("?")[0]}?scale-down-to=${w}` : src)
 
-interface Foto { image?: { src?: string; alt?: string }; album: string; date: string; caption: string; credit: string }
-interface Props { photos: Foto[]; spin: number; scroll: number; background: string; style?: React.CSSProperties }
+const VS = `uniform vec2 S;uniform float R,C;varying vec2 u;varying float f;void main(){u=uv;vec2 a=position.xy*S/R;vec3 c=vec3(R*sin(a.x)*cos(a.y),R*sin(a.y),R*cos(a.x)*cos(a.y)-R);vec3 p=mix(vec3(position.xy*S,0.),c,C);vec4 m=modelViewMatrix*vec4(p,1.);f=m.z;gl_Position=projectionMatrix*m;}`
+const FS = `precision highp float;uniform sampler2D T;uniform vec2 S,I;uniform float A,H,D,G;varying vec2 u;varying float f;
+void main(){vec2 q=(u-.5)*S;float r=min(S.x,S.y)*.07;vec2 d=abs(q)-S*.5+r;float l=length(max(d,0.))+min(max(d.x,d.y),0.)-r;float w=fwidth(l);float al=1.-smoothstep(-w,w*.5,l);if(al*A<.01)discard;
+vec2 k=u;if(!gl_FrontFacing)k.x=1.-k.x;float a=S.x/S.y,b=I.x/I.y;vec2 e=a>b?vec2(1.,b/a):vec2(a/b,1.);e/=1.+H*.09;vec3 c=texture2D(T,(k-.5)*e+.5).rgb;
+float at=gl_FrontFacing?1.:.0;float pr=clamp((-f-D)/(G),0.,1.);c*=mix(1.04,.6,pr);if(at<.5)c=mix(c*.3,vec3(.05,.11,.08),.45);c+=H*.07;
+gl_FragColor=vec4(c,al*A);}`
 
-function Visor({ lista, i, set, fechar }: { lista: Foto[]; i: number; set: (n: number) => void; fechar: () => void }) {
-    const f = lista[i], ref = React.useRef<HTMLButtonElement>(null)
-    const doAlbum = lista.map((x, k) => ({ x, k })).filter((q) => q.x.album === f.album), pos = doAlbum.findIndex((q) => q.k === i)
-    const ir = (d: number) => set(doAlbum[(pos + d + doAlbum.length) % doAlbum.length].k)
-    React.useEffect(() => {
-        const foco = document.activeElement as HTMLElement | null, o = document.documentElement.style.overflow
-        document.documentElement.style.overflow = "hidden"; ref.current?.focus({ preventScroll: true })
-        return () => { document.documentElement.style.overflow = o; foco?.focus?.({ preventScroll: true }) }
-    }, [])
-    React.useEffect(() => {
-        const k = (e: KeyboardEvent) => { if (e.key === "Escape") fechar(); if (e.key === "ArrowRight") ir(1); if (e.key === "ArrowLeft") ir(-1) }
-        window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k)
+type Peca = { m: any; foto: number; unica: boolean; pos: any; quat: any; esp: any; eq: any; at: number; w: number; h: number; hov: number; ord: number; mural: number }
+function criar(T: any, cv: HTMLCanvasElement, fotos: Foto[], cfg: any) {
+    const r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: "high-performance" }); r.setClearColor(0, 0)
+    const cena = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, 1, 60), glo = new T.Group(); cena.add(glo)
+    const R = 2.6, geo = new T.PlaneGeometry(1, 1, 12, 12)
+    const vazio = new T.DataTexture(new Uint8Array([44, 73, 52, 255]), 1, 1); vazio.needsUpdate = true
+    const tex = fotos.map((f) => ({ t: vazio, i: [4, 3], ok: false }))
+    let prontas = 0; const carrega = new T.TextureLoader(); carrega.setCrossOrigin("anonymous")
+    const linhas = [0, 20, -20, 40, -40, 60, -60, 79, -79], P: Peca[] = []
+    const eu = new T.Euler(), z = new T.Vector3(0, 0, 1), o = new T.Object3D()
+    const n = Math.max(1, fotos.length); let k = 0
+    linhas.forEach((la, l) => {
+        const c = Math.cos((la * Math.PI) / 180), q = Math.max(3, Math.round(16 * c)), hh = R * ((Math.abs(la) > 70 ? 16 : 20) * Math.PI / 180) * 0.93, ww = ((2 * Math.PI * R * c) / q) * 0.94
+        for (let i = 0; i < q; i++) {
+            const lo = ((i + (l % 2) * 0.5) / q) * Math.PI * 2, a = (la * Math.PI) / 180, d = new T.Vector3(Math.sin(lo) * Math.cos(a), Math.sin(a), Math.cos(lo) * Math.cos(a))
+            const foto = (k * 7 + l * 3) % n, mt = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, side: T.DoubleSide, depthWrite: true, uniforms: { T: { value: vazio }, S: { value: new T.Vector2(ww, hh) }, I: { value: new T.Vector2(4, 3) }, R: { value: R }, C: { value: 1 }, A: { value: 0 }, H: { value: 0 }, D: { value: 6 }, G: { value: 6 } } })
+            const m = new T.Mesh(geo, mt); m.frustumCulled = false; o.position.copy(d).multiplyScalar(R); o.rotation.set(-a, lo, 0, "YXZ")
+            const ang = acaso(k, 1) * Math.PI * 2, rai = 5 + acaso(k, 2) * 6, esp = new T.Vector3(Math.cos(ang) * rai, (acaso(k, 3) - 0.5) * 9, -4 + acaso(k, 4) * 8)
+            P.push({ m, foto, unica: false, pos: o.position.clone(), quat: o.quaternion.clone(), esp, eq: new T.Quaternion().setFromEuler(eu.set((acaso(k, 5) - 0.5) * 3, (acaso(k, 6) - 0.5) * 4, (acaso(k, 7) - 0.5) * 2)), at: acaso(k, 8) * 0.45, w: ww, h: hh, hov: 0, ord: -1, mural: -1 })
+            glo.add(m); m.userData.i = P.length - 1; k++
+        }
     })
-    const b: React.CSSProperties = { width: 48, height: 48, borderRadius: 999, border: "1px solid rgba(244,239,227,.5)", background: "rgba(23,51,35,.6)", color: "#F4EFE3", font: `400 20px ${SANS}`, cursor: "pointer", flex: "none" }
-    return createPortal(
-        <div role="dialog" aria-modal="true" aria-label={`Álbum ${f.album}`} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(8,18,12,.93)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: 20, boxSizing: "border-box" }} onClick={(e) => { if (e.target === e.currentTarget) fechar() }}>
-            <style>{`@keyframes ladaFoto{from{transform:scale(.9);opacity:0}}`}</style>
-            {f.image?.src && <img key={i} src={f.image.src} alt={f.image.alt || f.caption} style={{ maxWidth: "min(1100px, 100%)", maxHeight: "calc(100vh - 220px)", objectFit: "contain", display: "block", animation: "ladaFoto .45s cubic-bezier(.2,.8,.2,1)" }} />}
-            <div style={{ width: "min(1100px, 100%)", display: "flex", gap: 16, alignItems: "center", color: "#F4EFE3" }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ font: `600 26px/1.15 ${SERIF}` }}>{f.album}</div>
-                    <div style={{ font: `400 15px/1.5 ${SANS}`, color: "rgba(244,239,227,.82)", marginTop: 4 }}>{[f.caption, f.date, f.credit && `Foto: ${f.credit}`].filter(Boolean).join(" · ")}</div>
-                </div>
-                {doAlbum.length > 1 && <><button style={b} aria-label="Foto anterior" onClick={() => ir(-1)}>←</button><button style={b} aria-label="Próxima foto" onClick={() => ir(1)}>→</button></>}
+    // cada foto tem uma peça "titular", usada no mural
+    fotos.forEach((_, i) => { const c = P.filter((p) => p.foto === i).sort((a, b) => Math.abs(a.pos.y) - Math.abs(b.pos.y))[0]; if (c) { c.unica = true; c.ord = i } else { const l = P.filter((p) => !p.unica && P.filter((x) => x.foto === p.foto).length > 1)[0]; if (l) { l.foto = i; l.unica = true; l.ord = i } } })
+    fotos.forEach((f, i) => { const s = f.image?.src; if (!s) return; carrega.load(menor(s, 512), (t: any) => { t.colorSpace = T.NoColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); tex[i] = { t, i: [t.image.width, t.image.height], ok: true }; P.forEach((p) => { if (p.foto === i) { p.m.material.uniforms.T.value = t; p.m.material.uniforms.I.value.set(t.image.width, t.image.height) } }); prontas++; st.suja = true; cfg.aoCarregar?.(prontas) }) })
+    const st: any = { W: 1, H: 1, p: 0, ps: 0, vx: 0, vy: 0, ry: -0.5, rx: 0.12, arr: false, mural: 0, muralAlvo: 0, mp: 0, mpv: 0, mx: 0, my: 0, hov: -1, t: 0, dist: 12, suja: true, cols: 4, mh: 0 }
+    const ray = new T.Raycaster(), v2 = new T.Vector2(), vA = new T.Vector3(), qA = new T.Quaternion(), qB = new T.Quaternion(), inv = new T.Quaternion(), vB = new T.Vector3()
+    function resize(W: number, H: number) { st.W = W; st.H = H; r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); st.cols = W < 700 ? 3 : W < 1100 ? 5 : fotos.length > 24 ? 7 : 6; st.suja = true }
+    function quadro(dt: number) {
+        st.t += dt; st.ps += (st.p - st.ps) * (1 - Math.exp(-9 * dt)); st.mural += (st.muralAlvo - st.mural) * (1 - Math.exp(-5.5 * dt)); if (Math.abs(st.muralAlvo - st.mural) < 0.0008) st.mural = st.muralAlvo
+        const p = st.ps, mu = ease(clamp(st.mural, 0, 1)), cel = st.W < 700
+        // três tempos da rolagem: chegar, girar, mergulhar
+        const monta = clamp(p / 0.34, 0, 1), giro = clamp((p - 0.2) / 0.8, 0, 1), perto = ease(clamp((p - 0.58) / 0.4, 0, 1))
+        if (!st.arr) { st.ry += (st.vx + cfg.spin * 0.11 * (1 - mu)) * dt; st.rx += st.vy * dt; st.vx *= Math.exp(-2.1 * dt); st.vy *= Math.exp(-2.6 * dt); st.rx += (0.12 - st.rx) * (1 - Math.exp(-0.5 * dt)); st.mpv *= Math.exp(-3 * dt); st.mp += st.mpv * dt }
+        st.rx = clamp(st.rx, -1.15, 1.15)
+        const gy = st.ry + giro * 2.6 * cfg.scroll, gx = st.rx + (giro - 0.5) * 0.35 * cfg.scroll
+        const alt = cel ? st.W / st.H : 1, base = cel ? 16.4 / Math.max(0.62, alt * 1.25) * 0.82 : 11.6
+        const d = T.MathUtils.lerp(T.MathUtils.lerp(base + (1 - sai(monta)) * 5, base * 0.66, perto), 11.2, mu); st.dist = d
+        cam.position.set(0, 0, d); cam.lookAt(0, 0, 0)
+        glo.rotation.set(gx * (1 - mu) , gy, 0); glo.updateMatrixWorld(); inv.copy(glo.quaternion).invert()
+        // medidas do mural
+        const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 11.2, vw = vh * cam.aspect, cols = st.cols, gap = vw * 0.012, cw = (vw * (cel ? 0.92 : 0.78) - gap * (cols - 1)) / cols, chh = cw * 0.74, lin = Math.ceil(fotos.length / cols), tot = lin * (chh + gap); st.mh = Math.max(0, tot - vh * 0.72); st.esc = vh / st.H
+        if (st.muralAlvo) { st.mp = clamp(st.mp, 0, st.mh) } else st.mp *= Math.exp(-4 * dt)
+        P.forEach((q, i) => {
+            const u = q.m.material.uniforms, c = sai(clamp((monta - q.at) / 0.55, 0, 1))
+            vA.copy(q.esp).lerp(q.pos, c); qA.copy(q.eq).slerp(q.quat, c); let a = clamp((monta - q.at) / 0.22, 0, 1), w = q.w, h = q.h, cur = c
+            if (mu > 0.001) {
+                if (q.ord >= 0) { const co = q.ord % cols, li = Math.floor(q.ord / cols); vB.set((co - (cols - 1) / 2) * (cw + gap), vh * 0.3 - li * (chh + gap) + st.mp, 0).applyQuaternion(inv); vA.lerp(vB, mu); qB.copy(inv); qA.slerp(qB, mu); w = T.MathUtils.lerp(q.w, cw, mu); h = T.MathUtils.lerp(q.h, chh, mu); cur = c * (1 - mu); a = Math.max(a, mu) }
+                else { a *= 1 - clamp(mu * 2.2, 0, 1); vA.multiplyScalar(1 + mu * 0.8) }
+            }
+            q.hov += ((st.hov === i ? 1 : 0) - q.hov) * (1 - Math.exp(-10 * dt))
+            if (q.hov > 0.002 && mu < 0.5) vA.multiplyScalar(1 + q.hov * 0.05)
+            q.m.position.copy(vA); q.m.quaternion.copy(qA); u.S.value.set(w, h); u.C.value = cur; u.A.value = a; u.H.value = q.hov; u.D.value = d - R * (1 - mu); u.G.value = R * 1.5; q.m.visible = a > 0.01
+        })
+        r.render(cena, cam)
+    }
+    function acerta(x: number, y: number) {
+        v2.set((x / st.W) * 2 - 1, -(y / st.H) * 2 + 1); ray.setFromCamera(v2, cam)
+        // interseção com a esfera (globo) ou com o plano (mural): mais estável que testar malhas curvadas no shader
+        let melhor = -1, md = 1e9; const s = new T.Vector3(), hw = new T.Vector3()
+        if (st.mural < 0.5) { const E = new T.Sphere(new T.Vector3(), R); if (!ray.ray.intersectSphere(E, hw)) return -1 } else { if (!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), 0), hw)) return -1 }
+        P.forEach((q, i) => { if (!q.m.visible || (st.mural > 0.5 && q.ord < 0)) return; s.copy(hw); q.m.worldToLocal(s); const u = q.m.material.uniforms.S.value; const ax = st.mural < 0.5 ? Math.atan2(s.x, s.z + R) * R : s.x, ay = st.mural < 0.5 ? Math.asin(clamp(s.y / R, -1, 1)) * R : s.y; if (Math.abs(ax) < u.x / 2 && Math.abs(ay) < u.y / 2 && Math.abs(s.z) < R) { const dd = Math.hypot(ax, ay); if (dd < md) { md = dd; melhor = i } } })
+        return melhor
+    }
+    function caixa(i: number) { const q = P[i], u = q.m.material.uniforms.S.value; const a = new T.Vector3(); q.m.getWorldPosition(a); const b = a.clone().project(cam), px = st.H / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(1, cam.position.z - a.z)); return { x: ((b.x + 1) / 2) * st.W, y: ((1 - b.y) / 2) * st.H, w: u.x * px, h: u.y * px } }
+    return { st, P, resize, quadro, acerta, caixa, dispose: () => { P.forEach((p) => p.m.material.dispose()); tex.forEach((t) => t.ok && t.t.dispose()); geo.dispose(); r.dispose() } }
+}
+
+function Visor({ fotos, ini, de, sair }: { fotos: Foto[]; ini: number; de: { x: number; y: number; w: number; h: number }; sair: () => void }) {
+    const [i, setI] = React.useState(ini), [on, setOn] = React.useState(false), cx = React.useRef<HTMLDivElement>(null), bt = React.useRef<HTMLButtonElement>(null), x0 = React.useRef<number | null>(null)
+    const f = fotos[i], fecha = () => { setOn(false); setTimeout(sair, 420) }, vai = (d: number) => setI((v) => (v + d + fotos.length) % fotos.length)
+    React.useEffect(() => { const foco = document.activeElement as HTMLElement | null, o = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; const a = requestAnimationFrame(() => requestAnimationFrame(() => setOn(true))); const t = setTimeout(() => bt.current?.focus({ preventScroll: true }), 60); return () => { cancelAnimationFrame(a); clearTimeout(t); document.documentElement.style.overflow = o; foco?.focus?.({ preventScroll: true }) } }, [])
+    React.useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") fecha(); if (e.key === "ArrowRight") vai(1); if (e.key === "ArrowLeft") vai(-1); if (e.key === "Tab" && cx.current) { const b = [...cx.current.querySelectorAll<HTMLElement>("button")], n = b.indexOf(document.activeElement as any); if (e.shiftKey && n <= 0) { e.preventDefault(); b[b.length - 1].focus() } else if (!e.shiftKey && n === b.length - 1) { e.preventDefault(); b[0].focus() } } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k) })
+    const cel = window.innerWidth < 760, dx = de.x - window.innerWidth / 2, dy = de.y - window.innerHeight / 2
+    const b: React.CSSProperties = { font: `500 16px ${SANS}`, minHeight: 46, padding: "0 20px", borderRadius: 24, border: "1px solid rgba(244,239,227,.38)", background: "rgba(12,29,20,.5)", color: "#F4EFE3", cursor: "pointer" }
+    return (
+        <div ref={cx} role="dialog" aria-modal="true" aria-label="Foto ampliada" className="lada-vi" style={{ position: "fixed", inset: 0, zIndex: 90, display: "grid", gridTemplateRows: "1fr auto", color: "#F4EFE3" }} onPointerDown={(e) => { x0.current = e.clientX }} onPointerUp={(e) => { if (x0.current !== null && Math.abs(e.clientX - x0.current) > 60) vai(e.clientX < x0.current ? 1 : -1); x0.current = null }}>
+            <style>{`.lada-vi button:focus-visible,.lada-gl button:focus-visible,.lada-gl [tabindex]:focus-visible{outline:2px solid #E3C78F;outline-offset:3px}.lada-vi button:hover{background:rgba(12,29,20,.9)!important}`}</style>
+            <div onClick={fecha} style={{ position: "absolute", inset: 0, background: "rgba(5,12,8,.88)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", opacity: on ? 1 : 0, transition: "opacity .4s" }} />
+            <div onClick={(e) => e.target === e.currentTarget && fecha()} style={{ position: "relative", display: "grid", placeItems: "center", minHeight: 0, padding: cel ? "76px 14px 8px" : "64px 90px 12px" }}>
+                {f.image?.src && <img key={i} src={menor(f.image.src, 2048)} alt={f.image.alt || f.caption} draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", minHeight: 0, objectFit: "contain", borderRadius: 6, boxShadow: "0 40px 90px rgba(0,0,0,.6)", transform: on ? "none" : i === ini ? `translate(${dx}px,${dy}px) scale(${Math.max(0.08, de.w / (window.innerWidth * 0.6))})` : "scale(.97)", opacity: on ? 1 : i === ini ? 0.4 : 0, transition: "transform .5s cubic-bezier(.2,.8,.2,1),opacity .35s" }} />}
             </div>
-            <button ref={ref} aria-label="Fechar álbum" onClick={fechar} style={{ ...b, position: "absolute", top: 18, right: 18 }}>×</button>
-        </div>, document.body)
+            <div style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between", padding: cel ? "10px 16px 22px" : "12px 40px 30px", opacity: on ? 1 : 0, transition: "opacity .35s .1s" }}>
+                <div aria-live="polite"><div style={{ font: `600 ${cel ? 24 : 30}px/1.1 ${SERIF}` }}>{f.album}</div><div style={{ font: `400 16px/1.5 ${SANS}`, color: "rgba(244,239,227,.82)" }}>{[f.caption, f.date].filter(Boolean).join(", ")}{f.credit ? `. Foto: ${f.credit}` : ""}</div></div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", font: `500 16px ${SANS}` }}><button type="button" style={b} onClick={() => vai(-1)}>Anterior</button><span style={{ minWidth: 66, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{i + 1} de {fotos.length}</span><button type="button" style={b} onClick={() => vai(1)}>Próxima</button></div>
+            </div>
+            <button ref={bt} type="button" onClick={fecha} style={{ ...b, position: "absolute", right: cel ? 14 : 30, top: cel ? 14 : 24 }}>Fechar</button>
+        </div>
+    )
 }
 
 /**
@@ -55,121 +118,86 @@ function Visor({ lista, i, set, fechar }: { lista: Foto[]; i: number; set: (n: n
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight any-prefer-fixed
  */
-export default function GloboFotos({ photos = [], spin = 1, scroll = 1, background = "#10261a", style }: Props) {
-    const raiz = React.useRef<HTMLDivElement>(null), tela = React.useRef<HTMLCanvasElement>(null), cartoes = React.useRef<(HTMLButtonElement | null)[]>([])
-    const [aberta, setAberta] = React.useState<number | null>(null)
-    const pausa = React.useRef(false); pausa.current = aberta !== null
-    const est = React.useRef({ ry: 0.85, rx: 0.2, vy: 0, vx: 0, drag: false, moved: 0, hover: -1, alvo: null as null | [number, number], sy: 0 })
-    const parado = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
-    const albuns = React.useMemo(() => [...new Set(photos.map((p) => p.album))], [photos])
-    const pos = React.useMemo(() => photos.map((_, i) => {
-        const n = photos.length, y = n < 2 ? 0 : (1 - ((i + 0.5) / n) * 2) * 0.82, a = i * 2.399963, r = Math.sqrt(1 - y * y)
-        return [Math.cos(a) * r, y, Math.sin(a) * r]
-    }), [photos.length])
-
+export default function GloboFotos({ photos = [], titulo = "Nossos encontros", dica = "Role, arraste para girar e clique em uma foto.", spin = 1, scroll = 1, style }: Props) {
+    const raiz = React.useRef<HTMLDivElement>(null), palco = React.useRef<HTMLDivElement>(null), cv = React.useRef<HTMLCanvasElement>(null), g = React.useRef<any>(null), tit = React.useRef<HTMLHeadingElement>(null), leg = React.useRef<HTMLDivElement>(null)
+    const alvo = RenderTarget.current(), estatico = alvo === RenderTarget.canvas || alvo === RenderTarget.export
+    const fotos = React.useMemo(() => photos.filter((f) => f.image?.src), [photos])
+    const [aberta, setAberta] = React.useState<null | { i: number; de: any }>(null), [mural, setMural] = React.useState(false)
+    const cfg = React.useRef({ spin, scroll }); cfg.current.spin = spin; cfg.current.scroll = scroll
     React.useEffect(() => {
-        const el = raiz.current, cv = tela.current; if (!el || !cv) return
-        const g = cv.getContext("2d")!, s = est.current
-        const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        let raf = 0, vis = true, last = 0, W = 0, H = 0, R = 0, dpr = 1, tempo = 0
-        const fit = () => { W = el.clientWidth || 1000; H = el.clientHeight || 700; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; R = Math.min(W * (W < 700 ? 0.34 : 0.3), H * 0.335) }
-        const draw = () => {
-            const cy = Math.cos(s.ry), sy = Math.sin(s.ry), cx = Math.cos(s.rx), sx = Math.sin(s.rx), X0 = W / 2, Y0 = H / 2
-            const rot = (x: number, y: number, z: number) => { const a = x * cy + z * sy, b = -x * sy + z * cy; return [a, y * cx - b * sx, y * sx + b * cx] }
-            g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H)
-            const gr = g.createRadialGradient(X0 - R * 0.4, Y0 - R * 0.5, R * 0.1, X0, Y0, R); gr.addColorStop(0, "#2f5a3d"); gr.addColorStop(0.65, "#1d3f2b"); gr.addColorStop(1, "#142f20")
-            g.fillStyle = gr; g.beginPath(); g.arc(X0, Y0, R, 0, 7); g.fill()
-            g.strokeStyle = "rgba(191,155,94,.75)"; g.lineWidth = 1.2; g.stroke()
-            g.strokeStyle = "rgba(191,155,94,.22)"; g.beginPath(); g.arc(X0, Y0, R * 1.07, 0, 7); g.stroke()
-            // meridianos e paralelos
-            g.strokeStyle = "rgba(168,203,140,.14)"; g.lineWidth = 1
-            for (let m = 0; m < 12; m++) { g.beginPath(); let on = false; for (let q = -18; q <= 18; q++) { const la = (q / 18) * 1.5708, lo = (m / 12) * 6.2832, p = rot(Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)); if (p[2] > 0) { g[on ? "lineTo" : "moveTo"](X0 + p[0] * R, Y0 - p[1] * R); on = true } else on = false } g.stroke() }
-            for (let m = -2; m <= 2; m++) { g.beginPath(); let on = false; for (let q = 0; q <= 60; q++) { const la = (m / 6) * Math.PI, lo = (q / 60) * 6.2832, p = rot(Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)); if (p[2] > 0) { g[on ? "lineTo" : "moveTo"](X0 + p[0] * R, Y0 - p[1] * R); on = true } else on = false } g.stroke() }
-            // terra
-            const d = Math.max(1.1, R * 0.0125)
-            for (let i = 0; i < pontos.length; i += 3) {
-                const p = rot(pontos[i], pontos[i + 1], pontos[i + 2]); if (p[2] < 0.02) continue
-                g.globalAlpha = 0.28 + p[2] * 0.72; g.fillStyle = i % 21 === 0 ? "#E3C78F" : "#A8CB8C"
-                const q = d * (0.55 + p[2] * 0.5); g.beginPath(); g.arc(X0 + p[0] * R, Y0 - p[1] * R, q, 0, 7); g.fill()
+        const c = cv.current, pl = palco.current; if (!c || !pl || !fotos.length) return
+        let vivo = true, raf = 0, visivel = false, limpa = () => {}
+        const inicia = async () => {
+            const T: any = await import(/* webpackIgnore: true */ /* @vite-ignore */ THREE_URL); if (!vivo) return
+            const G = criar(T, c, fotos, Object.assign(cfg.current, { aoCarregar: () => { if (estatico) G.quadro(0.001) } })); g.current = G; (c as any).__globo = G
+            const tam = () => { G.resize(pl.clientWidth, pl.clientHeight); if (estatico) { G.st.p = G.st.ps = 0.5; G.quadro(0.001) } }
+            tam(); const ro = new ResizeObserver(tam); ro.observe(pl)
+            if (estatico) { limpa = () => { ro.disconnect(); G.dispose() }; return }
+            const prog = () => { const b = raiz.current!.getBoundingClientRect(), H = window.innerHeight, curso = b.height - pl.clientHeight; G.st.p = curso > 60 ? clamp((-b.top + H * 0.62) / (curso + H * 0.62), 0, 1) : clamp((H - b.top) / (H + b.height), 0, 1) }
+            let ant = performance.now()
+            const laco = (t: number) => { raf = requestAnimationFrame(laco); const dt = Math.min(0.05, (t - ant) / 1000); ant = t; prog(); G.quadro(dt)
+                if (tit.current) { const e = clamp(G.st.ps / 0.3, 0, 1); const f = (0.3 + 0.7 * e) * (1 - G.st.mural) * (1 - clamp((G.st.ps - 0.7) / 0.22, 0, 1)); tit.current.style.opacity = String(f); const d = (0.5 - G.st.ps) * 90, sp = tit.current.children; if (sp[0]) (sp[0] as HTMLElement).style.transform = `translate3d(${(1 - e) * 60}px,${d}px,0)`; if (sp[1]) (sp[1] as HTMLElement).style.transform = `translate3d(${(1 - e) * -60}px,${-d}px,0)` } }
+            const io = new IntersectionObserver((e) => { const v = e[0].isIntersecting; if (v && !visivel) { visivel = true; ant = performance.now(); raf = requestAnimationFrame(laco) } else if (!v && visivel) { visivel = false; cancelAnimationFrame(raf) } }, { rootMargin: "80px" }); io.observe(raiz.current!)
+            // arrastar, passar por cima e clicar
+            let px = 0, py = 0, x0 = 0, y0 = 0, b = false, id = -1, andou = 0, ult = 0
+            const loc = (e: PointerEvent) => { const q = pl.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top] }
+            const dn = (e: PointerEvent) => { if ((e.target as HTMLElement).closest("button")) return; b = true; id = e.pointerId; px = x0 = e.clientX; py = y0 = e.clientY; andou = 0; G.st.arr = true; G.st.vx = G.st.vy = G.st.mpv = 0; ult = performance.now() }
+            const mv = (e: PointerEvent) => {
+                const [x, y] = loc(e)
+                if (b && e.pointerId === id) { const dx = e.clientX - px, dy = e.clientY - py, t = performance.now(), dt = Math.max(8, t - ult) / 1000; ult = t; px = e.clientX; py = e.clientY; andou = Math.max(andou, Math.hypot(e.clientX - x0, e.clientY - y0)); if (andou > 6) { try { pl.setPointerCapture(id) } catch {} }
+                    if (G.st.muralAlvo) { G.st.mp -= dy * G.st.esc; G.st.mpv = (-dy * G.st.esc) / dt } else { const k = 0.0042 * (700 / Math.max(420, pl.clientHeight)); G.st.ry += dx * k; G.st.vx = clamp(G.st.vx * 0.6 + ((dx * k) / dt) * 0.4, -5, 5); if (e.pointerType !== "touch") { G.st.rx += dy * k; G.st.vy = clamp(G.st.vy * 0.6 + ((dy * k) / dt) * 0.4, -4, 4) } } }
+                else if (e.pointerType === "mouse") { const i = (e.target as HTMLElement).closest("button") ? -1 : G.acerta(x, y); G.st.hov = i; pl.style.cursor = i >= 0 ? "pointer" : "grab"; if (leg.current) { const f = i >= 0 ? fotos[G.P[i].foto] : null; leg.current.style.opacity = f ? "1" : "0"; if (f) { leg.current.textContent = [f.album, f.date].filter(Boolean).join(", "); leg.current.style.transform = `translate3d(${Math.min(x + 18, pl.clientWidth - 280)}px,${y + 20}px,0)` } } }
             }
-            g.globalAlpha = 1
-            // fotos em órbita
-            const O = R * (W < 700 ? 1.32 : 1.42), tw = R * (W < 700 ? 0.46 : 0.5)
-            pos.forEach((v, i) => {
-                const b = cartoes.current[i]; if (!b) return
-                const p = rot(v[0], v[1], v[2]), k = 1 / (1 - p[2] * 0.26), x = X0 + p[0] * O * k, y = Y0 - p[1] * O * k, f = (p[2] + 1) / 2, on = s.hover === i
-                if (p[2] > -0.1) { g.strokeStyle = `rgba(227,199,143,${0.08 + f * 0.42})`; g.lineWidth = 1; g.beginPath(); g.moveTo(X0 + p[0] * R, Y0 - p[1] * R); g.lineTo(x, y); g.stroke(); g.fillStyle = "#E3C78F"; g.beginPath(); g.arc(X0 + p[0] * R, Y0 - p[1] * R, 2.4, 0, 7); g.fill() }
-                const sc = (0.5 + f * 0.62) * (on ? 1.14 : 1)
-                b.style.width = `${tw}px`; b.style.height = `${tw * 0.76}px`
-                b.style.transform = `translate3d(${x - tw / 2}px,${y - tw * 0.38}px,0) scale(${sc.toFixed(3)}) rotateY(${(p[0] * 38).toFixed(1)}deg)`
-                b.style.zIndex = String(Math.round(f * 100) + (p[2] > -0.15 ? 10 : 0) + (on ? 200 : 0)); b.style.opacity = String(p[2] < -0.15 ? 0.16 + f * 0.5 : Math.min(1, 0.5 + f * 0.6)); b.style.pointerEvents = p[2] < -0.2 ? "none" : "auto"
-            })
-            cv.style.zIndex = "5"
+            const up = (e: PointerEvent) => { if (!b || e.pointerId !== id) return; b = false; G.st.arr = false; if (performance.now() - ult > 90) G.st.vx = G.st.vy = G.st.mpv = 0; if (andou < 7 && e.type === "pointerup") { const [x, y] = loc(e), i = G.acerta(x, y); if (i >= 0) { const q = pl.getBoundingClientRect(), k = G.caixa(i); setAberta({ i: G.P[i].foto, de: { x: k.x + q.left, y: k.y + q.top, w: k.w, h: k.h } }) } } }
+            const le = () => { G.st.hov = -1; if (leg.current) leg.current.style.opacity = "0" }
+            const wh = (e: WheelEvent) => { if (G.st.muralAlvo && G.st.mh > 0) { const n = G.st.mp + e.deltaY * G.st.esc; if (n > 0 && n < G.st.mh) { e.preventDefault(); G.st.mp = n } } }
+            pl.addEventListener("pointerdown", dn); pl.addEventListener("pointermove", mv); pl.addEventListener("pointerup", up); pl.addEventListener("pointercancel", up); pl.addEventListener("pointerleave", le); pl.addEventListener("wheel", wh, { passive: false })
+            limpa = () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf); pl.removeEventListener("pointerdown", dn); pl.removeEventListener("pointermove", mv); pl.removeEventListener("pointerup", up); pl.removeEventListener("pointercancel", up); pl.removeEventListener("pointerleave", le); pl.removeEventListener("wheel", wh); G.dispose() }
         }
-        fit(); draw()
-        const ro = new ResizeObserver(() => { fit(); draw() }); ro.observe(el)
-        if (parado) return () => ro.disconnect()
-        const loop = (t: number) => {
-            raf = 0; if (!vis || document.hidden) return
-            const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; tempo += dt
-            if (s.alvo) { let a = s.alvo[0] - s.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); s.ry += a * (1 - Math.exp(-5 * dt)); s.rx += (s.alvo[1] - s.rx) * (1 - Math.exp(-5 * dt)); if (Math.abs(a) < 0.01) s.alvo = null }
-            else if (!s.drag) { s.ry += (s.vy + (calmo || s.hover >= 0 || pausa.current ? 0 : 0.11 * spin)) * dt; s.rx += s.vx * dt; s.vy *= Math.exp(-1.7 * dt); s.vx *= Math.exp(-3 * dt); s.rx += (0.2 - s.rx) * (1 - Math.exp(-0.5 * dt)) }
-            s.rx = Math.max(-1, Math.min(1, s.rx)); draw(); raf = requestAnimationFrame(loop)
-        }
-        const go = () => { if (!raf && vis && !document.hidden) { last = 0; raf = requestAnimationFrame(loop) } }
-        const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; s.sy = window.scrollY; go() }, { rootMargin: "60px" }); io.observe(el)
-        // a rolagem da página gira o planeta
-        const sc = () => { const d = window.scrollY - s.sy; s.sy = window.scrollY; if (vis && !calmo) { s.vy = Math.max(-3.2, Math.min(3.2, s.vy + d * 0.0052 * scroll)) } }
-        let px = 0, py = 0
-        const dn = (e: PointerEvent) => { s.drag = true; s.moved = 0; s.alvo = null; px = e.clientX; py = e.clientY; s.vy = s.vx = 0 }
-        const mv = (e: PointerEvent) => {
-            if (!s.drag) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; s.moved += Math.abs(dx) + Math.abs(dy)
-            s.ry += dx / R / 1.1; s.vy = (dx / R) * 42; if (e.pointerType === "mouse") { s.rx += dy / R / 1.1; s.vx = (dy / R) * 30 }
-        }
-        const up = () => { s.drag = false }
-        el.addEventListener("pointerdown", dn); window.addEventListener("pointermove", mv, { passive: true }); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up); window.addEventListener("scroll", sc, { passive: true }); document.addEventListener("visibilitychange", go)
-        go()
-        return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); el.removeEventListener("pointerdown", dn); window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); window.removeEventListener("scroll", sc); document.removeEventListener("visibilitychange", go) }
-    }, [pos, spin, scroll, parado])
-
-    const centrar = (i: number) => { const v = pos[i]; est.current.alvo = [-Math.atan2(v[0], v[2]), Math.max(-0.8, Math.min(0.8, Math.asin(v[1])))]; est.current.vy = 0 }
+        // só baixa o 3D quando a seção está chegando
+        if (estatico) inicia().catch(() => {})
+        else { const o = new IntersectionObserver((e) => { if (e[0].isIntersecting) { o.disconnect(); inicia().catch((x) => console.warn("Globo:", x)) } }, { rootMargin: "900px" }); o.observe(raiz.current!); limpa = () => o.disconnect() }
+        return () => { vivo = false; cancelAnimationFrame(raf); limpa(); g.current = null }
+    }, [fotos])
+    React.useEffect(() => { if (g.current) { g.current.st.muralAlvo = mural ? 1 : 0; if (mural) g.current.st.mp = 0 } }, [mural])
+    const pal = titulo.trim().split(/\s+/), mei = Math.ceil(pal.length / 2), partes = [pal.slice(0, mei).join(" "), pal.slice(mei).join(" ")]
+    const tecla = (e: React.KeyboardEvent) => { const s = g.current?.st; if (!s) return; if (e.key === "ArrowLeft") { s.vx = -1.4; e.preventDefault() } if (e.key === "ArrowRight") { s.vx = 1.4; e.preventDefault() } if (e.key === "Enter") { setAberta({ i: 0, de: { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 200, h: 150 } }) } }
     return (
-        <div ref={raiz} style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none", perspective: 1200, background, ...style }}>
-            <style>{`.lada-foto:focus-visible,.lada-alb:focus-visible{outline:2px solid #E3C78F;outline-offset:3px}.lada-albs::-webkit-scrollbar{display:none}`}</style>
-            <canvas ref={tela} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }} />
-            {photos.map((p, i) => (
-                <button key={i} ref={(n) => { cartoes.current[i] = n }} className="lada-foto" aria-label={`Abrir foto: ${p.album}. ${p.caption}`}
-                    onPointerEnter={(e) => { if (e.pointerType === "mouse") est.current.hover = i }} onPointerLeave={() => { est.current.hover = -1 }}
-                    onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) centrar(i) }} onClick={() => { if (est.current.moved < 8) setAberta(i) }}
-                    style={{ position: "absolute", left: 0, top: 0, padding: 0, border: "1px solid rgba(227,199,143,.7)", borderRadius: 3, overflow: "hidden", cursor: "pointer", background: "#2C4934", willChange: "transform" }}>
-                    {p.image?.src && <img src={p.image.src} alt="" draggable={false} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none" }} />}
-                </button>
-            ))}
-            {albuns.length > 1 && <div className="lada-albs" style={{ position: "absolute", left: 0, right: 0, bottom: 14, zIndex: 400, display: "flex", gap: 8, padding: "6px 20px", overflowX: "auto", scrollbarWidth: "none" }}>
-                <span style={{ flex: 1 }} />
-                {albuns.map((a) => <button key={a} className="lada-alb" onPointerDown={(e) => e.stopPropagation()} onClick={() => centrar(photos.findIndex((p) => p.album === a))} style={{ flex: "none", font: `500 15px ${SANS}`, color: "#F4EFE3", background: "rgba(16,38,26,.78)", border: "1px solid rgba(244,239,227,.32)", borderRadius: 999, padding: "10px 18px", cursor: "pointer" }}>{a}</button>)}
-                <span style={{ flex: 1 }} />
-            </div>}
-            {aberta !== null && typeof document !== "undefined" && <Visor lista={photos} i={aberta} set={setAberta} fechar={() => setAberta(null)} />}
+        <div ref={raiz} className="lada-gl" style={{ position: "relative", width: "100%", height: "100%", ...style }}>
+            <div ref={palco} role="group" tabIndex={0} aria-label={`Globo com ${fotos.length} fotos dos eventos. Setas giram, Enter abre as fotos.`} onKeyDown={tecla} style={{ position: estatico ? "relative" : "sticky", top: 0, width: "100%", height: estatico ? "100%" : "100vh", maxHeight: "100%", overflow: "hidden", touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" }}>
+                <h2 ref={tit} aria-label={titulo} style={{ position: "absolute", inset: 0, margin: 0, font: `500 clamp(52px,8.2vw,168px)/1 ${SERIF}`, letterSpacing: "-.015em", color: "#F4EFE3", whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 2px 40px rgba(6,14,9,.5)" }}>
+                    <span aria-hidden style={{ position: "absolute", left: "clamp(20px,4.2vw,90px)", top: "clamp(104px,17vh,190px)" }}>{partes[0]}</span>
+                    <span aria-hidden style={{ position: "absolute", right: "clamp(20px,4.2vw,90px)", bottom: "clamp(170px,21vh,230px)" }}>{partes[1]}</span>
+                </h2>
+                <canvas ref={cv} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
+                {!fotos.length && <p style={{ position: "absolute", left: 0, right: 0, bottom: "30%", textAlign: "center", color: "#F4EFE3", font: `400 18px ${SANS}` }}>Adicione as fotos dos eventos no painel da direita.</p>}
+                <div ref={leg} aria-hidden style={{ position: "absolute", left: 0, top: 0, opacity: 0, transition: "opacity .18s", padding: "8px 14px", borderRadius: 18, background: "rgba(12,29,20,.78)", WebkitBackdropFilter: "blur(8px)", backdropFilter: "blur(8px)", color: "#F4EFE3", font: `500 15px ${SANS}`, whiteSpace: "nowrap", pointerEvents: "none" }} />
+                <div style={{ position: "absolute", left: 0, right: 0, bottom: "clamp(96px,11vh,118px)", display: "flex", flexWrap: "wrap", gap: "12px 18px", justifyContent: "space-between", alignItems: "center", padding: "0 clamp(20px,4.2vw,90px)", pointerEvents: "none" }}>
+                    <span style={{ font: `400 17px/1.4 ${SANS}`, color: "rgba(244,239,227,.9)", textShadow: "0 1px 12px rgba(0,0,0,.9)", maxWidth: 260 }}>{dica}</span>
+                    <button type="button" aria-pressed={mural} onClick={() => setMural((m) => !m)} style={{ pointerEvents: "auto", font: `500 16px ${SANS}`, minHeight: 46, padding: "0 22px", borderRadius: 24, border: "1px solid rgba(244,239,227,.4)", background: "rgba(12,29,20,.55)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", color: "#F4EFE3", cursor: "pointer" }}>{mural ? "Voltar ao globo" : "Ver em mural"}</button>
+                </div>
+            </div>
+            {aberta && createPortal(<Visor fotos={fotos} ini={aberta.i} de={aberta.de} sair={() => setAberta(null)} />, document.body)}
         </div>
     )
 }
-
+GloboFotos.displayName = "Globo de fotos"
 addPropertyControls(GloboFotos, {
     photos: {
-        type: ControlType.Array, title: "Fotos", maxCount: 40,
+        type: ControlType.Array, title: "Fotos", maxCount: 80,
         control: {
             type: ControlType.Object,
             controls: {
                 image: { type: ControlType.ResponsiveImage, title: "Foto" },
-                album: { type: ControlType.String, title: "Álbum", defaultValue: "Congresso LADA" },
+                album: { type: ControlType.String, title: "Evento", defaultValue: "Congresso LADA" },
                 date: { type: ControlType.String, title: "Data", defaultValue: "[data]" },
                 caption: { type: ControlType.String, title: "Legenda", defaultValue: "[legenda]" },
                 credit: { type: ControlType.String, title: "Crédito", defaultValue: "" },
             },
         },
     },
+    titulo: { type: ControlType.String, title: "Título", defaultValue: "Nossos encontros" },
+    dica: { type: ControlType.String, title: "Dica", defaultValue: "Role, arraste para girar e clique em uma foto." },
     spin: { type: ControlType.Number, title: "Giro", defaultValue: 1, min: 0, max: 4, step: 0.25 },
     scroll: { type: ControlType.Number, title: "Rolagem", defaultValue: 1, min: 0, max: 3, step: 0.25 },
-    background: { type: ControlType.Color, title: "Fundo", defaultValue: "#10261a" },
 })
