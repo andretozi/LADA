@@ -5,6 +5,8 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
+const PADRAO = [["Início", "inicio"], ["A Liga", "a-liga"], ["Quem Somos", "quem-somos"], ["Produção Científica", "producao"], ["Eventos", "eventos"], ["Agenda", "agenda"], ["Contato", "contato"]].map(([label, id]) => ({ label, id }))
+const CTA = { label: "Faça parte", id: "faca-parte" }
 interface Item { label: string; id: string }
 interface Props { logo?: { src?: string }; items: Item[]; cta: Item; instagram?: string; dark: string; style?: React.CSSProperties }
 
@@ -13,7 +15,7 @@ interface Props { logo?: { src?: string }; items: Item[]; cta: Item; instagram?:
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight fixed
  */
-export default function MenuLada({ logo, items = [], cta, instagram, dark = "", style }: Props) {
+export default function MenuLada({ logo, items = PADRAO, cta = CTA, instagram, dark = "", style }: Props) {
     const raiz = React.useRef<HTMLDivElement>(null)
     const [w, setW] = React.useState(1200), [ativo, setAtivo] = React.useState(items[0]?.id || ""), [topo, setTopo] = React.useState(true), [aberto, setAberto] = React.useState(false), [pronto, setPronto] = React.useState(false)
     const vivo = RenderTarget.current() !== RenderTarget.canvas
