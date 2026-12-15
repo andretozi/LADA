@@ -85,7 +85,7 @@ export default function MenuLada({ logo, items = [], cta, instagram, dark = "", 
 }
 
 const it = (label: string, id: string) => ({ label, id })
-const item = { label: { type: ControlType.String, title: "Nome" }, id: { type: ControlType.String, title: "ID da seção" } }
+const item: any = { label: { type: ControlType.String, title: "Nome" }, id: { type: ControlType.String, title: "ID da seção" } }
 addPropertyControls(MenuLada, {
     logo: { type: ControlType.ResponsiveImage, title: "Selo" },
     items: { type: ControlType.Array, title: "Itens", control: { type: ControlType.Object, controls: item }, defaultValue: [it("Início", "inicio"), it("A Liga", "a-liga"), it("Quem Somos", "quem-somos"), it("Produção Científica", "producao"), it("Eventos", "eventos"), it("Agenda", "agenda"), it("Contato", "contato")] },
