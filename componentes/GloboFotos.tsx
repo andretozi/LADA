@@ -33,11 +33,15 @@ function criar(T: any, cv: HTMLCanvasElement, fotos: Foto[], cfg: any) {
     const linhas = [0, 20, -20, 40, -40, 60, -60, 79, -79], P: Peca[] = []
     const eu = new T.Euler(), z = new T.Vector3(0, 0, 1), o = new T.Object3D()
     const n = Math.max(1, fotos.length); let k = 0
+    // passo sem divisor comum com o total: vizinhas nunca repetem a mesma foto
+    const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a); let passo = Math.max(1, Math.round(n * 0.382)); while (n > 2 && (mdc(passo, n) !== 1 || passo === 1)) passo++
     linhas.forEach((la, l) => {
         const c = Math.cos((la * Math.PI) / 180), q = Math.max(3, Math.round(16 * c)), hh = R * ((Math.abs(la) > 70 ? 16 : 20) * Math.PI / 180) * 0.93, ww = ((2 * Math.PI * R * c) / q) * 0.94
+        let prim = -1, antes = -1
         for (let i = 0; i < q; i++) {
             const lo = ((i + (l % 2) * 0.5) / q) * Math.PI * 2, a = (la * Math.PI) / 180, d = new T.Vector3(Math.sin(lo) * Math.cos(a), Math.sin(a), Math.cos(lo) * Math.cos(a))
-            const foto = (k * 7 + l * 3) % n, mt = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, side: T.DoubleSide, depthWrite: true, uniforms: { T: { value: vazio }, S: { value: new T.Vector2(ww, hh) }, I: { value: new T.Vector2(4, 3) }, R: { value: R }, C: { value: 1 }, A: { value: 0 }, H: { value: 0 }, D: { value: 6 }, G: { value: 6 } } })
+            let foto = (i * passo + l * Math.max(1, Math.round(n * 0.27))) % n; for (let z = 0; z < n && n > 2 && (foto === antes || (i === q - 1 && foto === prim)); z++) foto = (foto + 1) % n
+            if (!i) prim = foto; antes = foto; const mt = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, side: T.DoubleSide, depthWrite: true, uniforms: { T: { value: vazio }, S: { value: new T.Vector2(ww, hh) }, I: { value: new T.Vector2(4, 3) }, R: { value: R }, C: { value: 1 }, A: { value: 0 }, H: { value: 0 }, D: { value: 6 }, G: { value: 6 } } })
             const m = new T.Mesh(geo, mt); m.frustumCulled = false; o.position.copy(d).multiplyScalar(R); o.rotation.set(-a, lo, 0, "YXZ")
             const ang = acaso(k, 1) * Math.PI * 2, rai = 5 + acaso(k, 2) * 6, esp = new T.Vector3(Math.cos(ang) * rai, (acaso(k, 3) - 0.5) * 9, -4 + acaso(k, 4) * 8)
             P.push({ m, foto, unica: false, pos: o.position.clone(), quat: o.quaternion.clone(), esp, eq: new T.Quaternion().setFromEuler(eu.set((acaso(k, 5) - 0.5) * 3, (acaso(k, 6) - 0.5) * 4, (acaso(k, 7) - 0.5) * 2)), at: acaso(k, 8) * 0.45, w: ww, h: hh, hov: 0, ord: -1, mural: -1 })
@@ -54,7 +58,7 @@ function criar(T: any, cv: HTMLCanvasElement, fotos: Foto[], cfg: any) {
         st.t += dt; st.ps += (st.p - st.ps) * (1 - Math.exp(-9 * dt)); st.mural += (st.muralAlvo - st.mural) * (1 - Math.exp(-5.5 * dt)); if (Math.abs(st.muralAlvo - st.mural) < 0.0008) st.mural = st.muralAlvo
         const p = st.ps, mu = ease(clamp(st.mural, 0, 1)), cel = st.W < 700
         // três tempos da rolagem: chegar, girar, mergulhar
-        const monta = clamp(p / 0.34, 0, 1), giro = clamp((p - 0.2) / 0.8, 0, 1), perto = ease(clamp((p - 0.58) / 0.4, 0, 1))
+        const monta = clamp(p / 0.24, 0, 1), giro = clamp((p - 0.2) / 0.8, 0, 1), perto = ease(clamp((p - 0.58) / 0.4, 0, 1))
         if (!st.arr) { st.ry += (st.vx + cfg.spin * 0.11 * (1 - mu)) * dt; st.rx += st.vy * dt; st.vx *= Math.exp(-2.1 * dt); st.vy *= Math.exp(-2.6 * dt); st.rx += (0.12 - st.rx) * (1 - Math.exp(-0.5 * dt)); st.mpv *= Math.exp(-3 * dt); st.mp += st.mpv * dt }
         st.rx = clamp(st.rx, -1.15, 1.15)
         const gy = st.ry + giro * 2.6 * cfg.scroll, gx = st.rx + (giro - 0.5) * 0.35 * cfg.scroll
@@ -136,7 +140,7 @@ export default function GloboFotos({ photos = [], titulo = "Nossos encontros", d
             const prog = () => { const b = raiz.current!.getBoundingClientRect(), H = window.innerHeight, curso = b.height - pl.clientHeight; G.st.p = curso > 60 ? clamp((-b.top + H * 0.62) / (curso + H * 0.62), 0, 1) : clamp((H - b.top) / (H + b.height), 0, 1) }
             let ant = performance.now()
             const laco = (t: number) => { raf = requestAnimationFrame(laco); const dt = Math.min(0.05, (t - ant) / 1000); ant = t; prog(); G.quadro(dt)
-                if (tit.current) { const e = clamp(G.st.ps / 0.3, 0, 1); const f = (0.3 + 0.7 * e) * (1 - G.st.mural) * (1 - clamp((G.st.ps - 0.7) / 0.22, 0, 1)); tit.current.style.opacity = String(f); const d = (0.5 - G.st.ps) * 90, sp = tit.current.children; if (sp[0]) (sp[0] as HTMLElement).style.transform = `translate3d(${(1 - e) * 60}px,${d}px,0)`; if (sp[1]) (sp[1] as HTMLElement).style.transform = `translate3d(${(1 - e) * -60}px,${-d}px,0)` } }
+                if (tit.current) { const e = clamp(G.st.ps / 0.22, 0, 1); const f = (0.3 + 0.7 * e) * (1 - G.st.mural) * (1 - clamp((G.st.ps - 0.7) / 0.22, 0, 1)); tit.current.style.opacity = String(f); const d = (0.5 - G.st.ps) * 90, sp = tit.current.children; if (sp[0]) (sp[0] as HTMLElement).style.transform = `translate3d(${(1 - e) * 60}px,${d}px,0)`; if (sp[1]) (sp[1] as HTMLElement).style.transform = `translate3d(${(1 - e) * -60}px,${-d}px,0)` } }
             const io = new IntersectionObserver((e) => { const v = e[0].isIntersecting; if (v && !visivel) { visivel = true; ant = performance.now(); raf = requestAnimationFrame(laco) } else if (!v && visivel) { visivel = false; cancelAnimationFrame(raf) } }, { rootMargin: "80px" }); io.observe(raiz.current!)
             // arrastar, passar por cima e clicar
             let px = 0, py = 0, x0 = 0, y0 = 0, b = false, id = -1, andou = 0, ult = 0
@@ -145,7 +149,7 @@ export default function GloboFotos({ photos = [], titulo = "Nossos encontros", d
             const mv = (e: PointerEvent) => {
                 const [x, y] = loc(e)
                 if (b && e.pointerId === id) { const dx = e.clientX - px, dy = e.clientY - py, t = performance.now(), dt = Math.max(8, t - ult) / 1000; ult = t; px = e.clientX; py = e.clientY; andou = Math.max(andou, Math.hypot(e.clientX - x0, e.clientY - y0)); if (andou > 6) { try { pl.setPointerCapture(id) } catch {} }
-                    if (G.st.muralAlvo) { G.st.mp -= dy * G.st.esc; G.st.mpv = (-dy * G.st.esc) / dt } else { const k = 0.0042 * (700 / Math.max(420, pl.clientHeight)); G.st.ry += dx * k; G.st.vx = clamp(G.st.vx * 0.6 + ((dx * k) / dt) * 0.4, -5, 5); if (e.pointerType !== "touch") { G.st.rx += dy * k; G.st.vy = clamp(G.st.vy * 0.6 + ((dy * k) / dt) * 0.4, -4, 4) } } }
+                    if (G.st.muralAlvo) { G.st.mp -= dy * G.st.esc; G.st.mpv = (-dy * G.st.esc) / dt } else { const k = 0.0042 * (700 / Math.max(420, pl.clientHeight)); G.st.ry += dx * k; G.st.vx = clamp(G.st.vx * 0.6 + ((dx * k) / dt) * 0.4, -5, 5); if (e.pointerType !== "touch") { G.st.rx += dy * k * 0.6; G.st.vy = clamp(G.st.vy * 0.6 + ((dy * k) / dt) * 0.18, -1.1, 1.1) } } }
                 else if (e.pointerType === "mouse") { const i = (e.target as HTMLElement).closest("button") ? -1 : G.acerta(x, y); G.st.hov = i; pl.style.cursor = i >= 0 ? "pointer" : "grab"; if (leg.current) { const f = i >= 0 ? fotos[G.P[i].foto] : null; leg.current.style.opacity = f ? "1" : "0"; if (f) { leg.current.textContent = [f.album, f.date].filter(Boolean).join(", "); leg.current.style.transform = `translate3d(${Math.min(x + 18, pl.clientWidth - 280)}px,${y + 20}px,0)` } } }
             }
             const up = (e: PointerEvent) => { if (!b || e.pointerId !== id) return; b = false; G.st.arr = false; if (performance.now() - ult > 90) G.st.vx = G.st.vy = G.st.mpv = 0; if (andou < 7 && e.type === "pointerup") { const [x, y] = loc(e), i = G.acerta(x, y); if (i >= 0) { const q = pl.getBoundingClientRect(), k = G.caixa(i); setAberta({ i: G.P[i].foto, de: { x: k.x + q.left, y: k.y + q.top, w: k.w, h: k.h } }) } } }

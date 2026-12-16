@@ -14,6 +14,8 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural |
 | `Agenda.tsx` | Folhinha de parede, ano por estações e mês clicável, com botão que salva a data (.ics) |
 | `Acervo.tsx` | Busca e filtros da produção científica, com citação para copiar |
+| `RevistaCapa.tsx` | Exemplar 3D da Revista LADA, que abre a capa ao passar o cursor |
+| `RastroFlores.tsx` | Flores da Mata Atlântica brotam por onde o cursor passa (só em Faça Parte e Contato) |
 | `FundoSecao.tsx` | Fundo de seção com bordas que se dissolvem em névoa |
 
 `iguana.bin` é o modelo 3D, carregado pelo site ao vivo direto deste repositório (jsDelivr). Não apague. Para refazer o modelo: `ferramentas/iguana-malha.py`.
