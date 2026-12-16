@@ -8,7 +8,7 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 |---|---|
 | `Mundo.tsx` | O cenário inteiro do site: a serra com o nome LADA, o mergulho na mata com a rolagem e a luz que muda em cada seção, com vaga-lumes, araras, borboletas e bichos que passam |
 | `IguanaViva.tsx` + `iguana.bin` | Iguana 3D que anda pela tela, pula no cursor, fica pendurada até cansar e cai |
-| `Menu.tsx` | Menu de vidro flutuante; qualquer link para `#quero-participar` abre a ficha de inscrição |
+| `Menu.tsx` | Menu de vidro flutuante, com rolagem suave até as seções e passagem em anéis para a entrada; qualquer link para `#quero-participar` abre a ficha de inscrição |
 | `TextoLuz.tsx` | Texto que se acende palavra por palavra com a rolagem |
 | `Eixos.tsx` | "O que fazemos": quatro nomes grandes com os desenhos da marca |
 | `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
@@ -17,7 +17,7 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
 | `JardimVintage.tsx` | Flores de aquarela do componente HoverBloom (Framer Marketplace) por onde o cursor passa, só em Faça Parte e Contato |
 | `FolhaHerbario.tsx` | O papel antigo da ficha de inscrição |
-| `Entrada.tsx` | Tela `/entrar`: a iguana da marca em vitral, que segue o cursor e fecha os olhos na senha. É só a tela: ainda não existe login por trás |
+| `Entrada.tsx` | Tela `/entrar`: a iguana da marca sobe no tronco e lambe a tela, e o formulário aparece por onde a língua passa. Ela segue o cursor e fecha os olhos na senha. É só a tela: ainda não existe login por trás |
 | `CorNoEditor.tsx` | Cor de apoio que aparece só no editor do Framer, para o texto escuro continuar legível ao editar |
 
 `iguana.bin` é o modelo 3D, carregado pelo site ao vivo direto deste repositório (jsDelivr). Não apague. Para refazer o modelo: `ferramentas/iguana-malha.py`.
