@@ -6,17 +6,19 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 
 | Arquivo | O que faz |
 |---|---|
-| `Paisagem.tsx` | Fundo do site: uma mata só, do amanhecer à noite, que muda com a rolagem, com neblina e vaga-lumes |
-| `Abertura.tsx` | O nome LADA atrás das copas, com profundidade na rolagem e no cursor |
-| `Menu.tsx` | Menu de vidro flutuante com o selo da LADA e lente que desliza entre os itens |
-| `IguanaViva.tsx` + `iguana.bin` | Iguana 3D pequena que anda pela tela, segue o cursor, escala, tropeça e cai |
-| `EstanteLivros.tsx` | Estante com várias prateleiras: cada integrante é um livro, que abre e folheia para a frente e para trás |
+| `Mundo.tsx` | O cenário inteiro do site: a serra com o nome LADA, o mergulho na mata com a rolagem e a luz que muda em cada seção, com vaga-lumes, araras, borboletas e bichos que passam |
+| `IguanaViva.tsx` + `iguana.bin` | Iguana 3D que anda pela tela, pula no cursor, fica pendurada até cansar e cai |
+| `Menu.tsx` | Menu de vidro flutuante; qualquer link para `#quero-participar` abre a ficha de inscrição |
+| `TextoLuz.tsx` | Texto que se acende palavra por palavra com a rolagem |
+| `Eixos.tsx` | "O que fazemos": quatro nomes grandes com os desenhos da marca |
+| `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
+| `Acervo.tsx` e `RevistaCapa.tsx` | Busca da produção científica e exemplar 3D da revista |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural |
-| `Agenda.tsx` | Folhinha de parede, ano por estações e mês clicável, com botão que salva a data (.ics) |
-| `Acervo.tsx` | Busca e filtros da produção científica, com citação para copiar |
-| `RevistaCapa.tsx` | Exemplar 3D da Revista LADA, que abre a capa ao passar o cursor |
-| `RastroFlores.tsx` | Flores da Mata Atlântica brotam por onde o cursor passa (só em Faça Parte e Contato) |
-| `FundoSecao.tsx` | Fundo de seção com bordas que se dissolvem em névoa |
+| `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
+| `JardimVintage.tsx` | Flores de aquarela do componente HoverBloom (Framer Marketplace) por onde o cursor passa, só em Faça Parte e Contato |
+| `FolhaHerbario.tsx` | O papel antigo da ficha de inscrição |
+| `Entrada.tsx` | Tela `/entrar`: a iguana da marca em vitral, que segue o cursor e fecha os olhos na senha. É só a tela: ainda não existe login por trás |
+| `CorNoEditor.tsx` | Cor de apoio que aparece só no editor do Framer, para o texto escuro continuar legível ao editar |
 
 `iguana.bin` é o modelo 3D, carregado pelo site ao vivo direto deste repositório (jsDelivr). Não apague. Para refazer o modelo: `ferramentas/iguana-malha.py`.
 
@@ -24,7 +26,7 @@ No Framer, cada componente tem campos no painel da direita: não é preciso mexe
 
 ## Artes (`arte/`)
 
-Madeira, lombadas, capas, miolo de papel, folhinha e copas das árvores usadas nos componentes. As fotos de fundo (serra, mata, rio, noite, clareira) foram geradas por IA e ficam no projeto do Framer.
+`estante/` traz madeira, lombadas, capas e papel. `mata/` traz as camadas do mergulho na floresta. `bichos/` traz as silhuetas, as araras e a borboleta. `papel/` traz a folha de herbário. As artes de mata, bichos e papel foram geradas por IA.
 
 ## Marca (`marca/`)
 
