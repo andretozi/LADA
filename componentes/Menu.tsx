@@ -2,7 +2,7 @@
 // Inspirado no "Optic Glass Navbar" (Framer Marketplace); código próprio, com o selo da LADA.
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { addPropertyControls, ControlType, RenderTarget } from "framer"
+import { addPropertyControls, ControlType, RenderTarget, useRouter } from "framer"
 
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
@@ -30,6 +30,19 @@ function mapa(w: number, h: number, r: number, borda: number) {
     return c.toDataURL()
 }
 
+// passagem entre páginas: anéis de árvore se abrem a partir do clique até cobrir a tela de verde, a mesma cor em que a outra página começa
+function aneis(x: number, y: number, depois: () => void) {
+    const c = document.createElement("div"); c.style.cssText = "position:fixed;inset:0;z-index:9999;pointer-events:none"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c)
+    const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20, cores = ["#E9C98B", "#2C4934", "#BF9B5E", "#173323"]; let ult: Animation | null = null
+    cores.forEach((cor, i) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;inset:0;background:${cor}`; c.appendChild(d); ult = d.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 760, delay: [0, 50, 120, 150][i], easing: "cubic-bezier(.66,0,.22,1)", fill: "both" }) })
+    const sai = () => { const a = c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 380, fill: "both" }); a.onfinish = () => c.remove() }
+    ult!.onfinish = () => { depois(); sai() }
+}
+// dentro do Framer a troca de página é feita pelo roteador, sem recarregar; fora dele, pelo endereço
+function vaiPara(rotas: any, caminho: string) {
+    const r = rotas?.routes && Object.entries(rotas.routes).find(([, v]: any) => v?.path === caminho); if (r && rotas.navigate) rotas.navigate(r[0]); else window.location.href = caminho
+}
+
 /**
  * Menu de vidro
  * @framerSupportedLayoutWidth fixed
@@ -45,14 +58,35 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, entra
     const [claro, setClaro] = React.useState(false), [rolou, setRolou] = React.useState(false), [lente, setLente] = React.useState<{ x: number; w: number } | null>(null), [filtro, setFiltro] = React.useState<{ url: string; w: number; h: number } | null>(null)
     const [pronto, setPronto] = React.useState(false)
     const cel = w < 1040
-    // qualquer link para #quero-participar, em qualquer lugar do site, abre a ficha de inscrição
+    // navegação do site inteiro: âncoras rolam com suavidade, #quero-participar abre a ficha e /entrar passa pelos anéis
     const abrir = React.useRef(onParticipar); abrir.current = onParticipar
+    const rotas = React.useRef<any>(null); rotas.current = useRouter()
     React.useEffect(() => {
         if (estatico) return
-        const clique = (e: MouseEvent) => { if (!abrir.current || e.button || e.metaKey || e.ctrlKey) return; const a = (e.target as Element | null)?.closest?.('a[href$="#quero-participar"]'); if (!a) return; e.preventDefault(); e.stopPropagation(); window.setTimeout(() => abrir.current?.(), 0) }
+        let raf = 0; const para = () => cancelAnimationFrame(raf)
+        // rola até a seção com aceleração suave e para com o conteúdo enquadrado, não na margem
+        const rola = (alvo: HTMLElement) => {
+            para(); const H = window.innerHeight, de = window.scrollY, topo = () => {
+                const b = alvo.getBoundingClientRect().top + window.scrollY, h = alvo.querySelector<HTMLElement>("h1,h2,h3"); if (!h) return b
+                for (let e: HTMLElement | null = h; e && e !== alvo; e = e.parentElement) { if (getComputedStyle(e).position === "sticky") return b; if (e.offsetHeight >= H * 0.86 && e.offsetHeight <= H * 1.15) return Math.min(e.getBoundingClientRect().top + (e.offsetHeight - H) / 2, h.getBoundingClientRect().top - 104) + window.scrollY }
+                return Math.max(b, h.getBoundingClientRect().top + window.scrollY - Math.max(130, H * 0.19))
+            }
+            const D = Math.min(2800, Math.max(900, Math.abs(topo() - de) * 0.8)), t0 = performance.now(), raiz = document.documentElement, antes = raiz.style.scrollBehavior; raiz.style.scrollBehavior = "auto"
+            const q = (n: number) => { const u = Math.min(1, (n - t0) / D), k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; window.scrollTo(0, de + (topo() - de) * k); if (u < 1) raf = requestAnimationFrame(q); else { raiz.style.scrollBehavior = antes; alvo.style.outline = "none"; alvo.tabIndex = -1; alvo.focus({ preventScroll: true }) } }
+            raf = requestAnimationFrame(q)
+        }
+        const clique = (e: MouseEvent) => {
+            if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null; if (!a || a.target === "_blank" || a.origin !== window.location.origin) return
+            const id = decodeURIComponent(a.hash.slice(1)), aqui = a.pathname === window.location.pathname || (a.getAttribute("href") || "")[0] === "#", alvo = id ? document.getElementById(id) : null, segura = () => { e.preventDefault(); e.stopPropagation() }
+            if (id === "quero-participar" && abrir.current) { segura(); window.setTimeout(() => abrir.current?.(), 0) } // abre a ficha de inscrição
+            else if (alvo && aqui) { segura(); setAberto(false); rola(alvo); try { window.history.replaceState(window.history.state, "", `#${id}`) } catch {} }
+            else if (!id && !aqui && a.pathname === "/entrar") { segura(); aneis(e.clientX || innerWidth / 2, e.clientY || 60, () => vaiPara(rotas.current, a.pathname)) }
+        }
+        for (const ev of ["wheel", "touchstart", "keydown"]) window.addEventListener(ev, para, { passive: true })
         document.addEventListener("click", clique, true)
-        let t = 0; if (window.location.hash === "#quero-participar") t = window.setTimeout(() => { window.history.replaceState(window.history.state, "", window.location.pathname); abrir.current?.() }, 1200) // veio da tela de entrada
-        return () => { clearTimeout(t); document.removeEventListener("click", clique, true) }
+        let pediu = window.location.hash === "#quero-participar"; try { pediu = pediu || sessionStorage.getItem("lada-ficha") === "1"; sessionStorage.removeItem("lada-ficha") } catch {}
+        let t = 0; if (pediu) t = window.setTimeout(() => { window.history.replaceState(window.history.state, "", window.location.pathname); abrir.current?.() }, 1200) // veio da tela de entrada
+        return () => { clearTimeout(t); para(); for (const ev of ["wheel", "touchstart", "keydown"]) window.removeEventListener(ev, para); document.removeEventListener("click", clique, true) }
     }, [estatico])
     const links = items.filter((i) => ancora(i.link) !== "inicio")
     const iAtivo = links.findIndex((i) => ancora(i.link) === ativo)
