@@ -12,7 +12,7 @@ const TONS: Record<string, number[][]> = { // [matiz, saturação, luz]
 const r = (a = 1, b = 0) => b + Math.random() * (a - b), lim = (v: number) => Math.min(1, Math.max(0, v)), tinta = (h: number, s: number, l: number, a: number) => `hsla(${h + r(8) - 4},${s}%,${lim((l + r(10) - 5) / 100) * 100}%,${a})`
 type Haste = { p: number[][]; a: number; ate: number; foi: number; v: number; e: number; cor: number[]; tipo: number; fim: boolean }
 type Flor = { x: number; y: number; n: number; dura: number; e: number; cor: number[]; tipo: number }
-type Pe = { c: HTMLCanvasElement; x: CanvasRenderingContext2D; h: Haste[]; f: Flor[]; seca: number; indo: boolean }
+type Pe = { c: HTMLCanvasElement; x: CanvasRenderingContext2D; h: Haste[]; f: Flor[]; seca: number; nasceu: number; indo: boolean }
 interface Props { paleta: string; quantidade: number; escala: number; forca: number; vida: number; maximo: number; style?: React.CSSProperties }
 /**
  * Jardim vintage
@@ -30,7 +30,7 @@ export default function JardimVintage({ paleta = "mista", quantidade = 7, escala
         const some = (p: Pe) => { if (p.indo) return; p.indo = true; p.c.style.opacity = "0"; p.c.style.filter = "blur(3px)"; p.c.style.transform = `translateY(10px) rotate(${r(3, -3).toFixed(1)}deg)`; const id = window.setTimeout(() => { rels.delete(id); p.c.remove(); const i = pes.indexOf(p); if (i >= 0) pes.splice(i, 1) }, 2700); rels.add(id) }
         const planta = (X: number, Y: number, forte: number) => { // cada pé é uma folhinha própria: pode sumir sem apagar os vizinhos
             const c = document.createElement("canvas"); c.width = Math.round(LG * dpr); c.height = Math.round(AL * dpr); c.style.cssText = `position:absolute;left:${Math.round(X - LG / 2)}px;top:${Math.round(Y - AL + 34)}px;width:${LG}px;height:${AL}px;opacity:1;transform-origin:50% 92%;transition:opacity 2.6s ease,filter 2.6s ease,transform 2.6s ease;will-change:opacity`; raiz.appendChild(c)
-            const x = c.getContext("2d")!; x.scale(dpr, dpr); const p: Pe = { c, x, h: [], f: [], seca: 0, indo: false }, n = r() < 0.42 ? 2 : 1
+            const x = c.getContext("2d")!; x.scale(dpr, dpr); const p: Pe = { c, x, h: [], f: [], seca: 0, nasceu: performance.now(), indo: false }, n = r() < 0.42 ? 2 : 1
             for (let i = 0; i < n; i++) { const e = escala * r(1.25, 0.66) * (0.82 + forte * 0.45) * (i ? 0.8 : 1), g = -Math.PI / 2 + (r() - 0.5) * 0.7 + (i ? (r() < 0.5 ? -0.3 : 0.3) : 0); p.h.push({ p: [[LG / 2 + r(14, -14), AL - 30 + r(8), g]], a: g, ate: Math.min(AL - 150, r(190, 74) * (0.6 + e * 0.5)), foi: 0, v: r(4.2, 2.4), e, cor: cores[Math.floor(Math.random() * cores.length)], tipo: Math.floor(Math.random() * 6), fim: false }) }
             pes.push(p); const vivos = pes.filter((q) => !q.indo); for (let i = 0; i < vivos.length - maximo; i++) some(vivos[i]) // passou do limite: a mais antiga se despede
         }
@@ -49,8 +49,10 @@ export default function JardimVintage({ paleta = "mista", quantidade = 7, escala
             mancha(x, f.x, cy + e, 5 * e * ab, [h - 6, s + 8, l - 26], 0.06, 0, 1.2); if (f.n > 12) for (let i = 0; i < 4; i++) { const a = r(6.28), d = r(5, 1) * e * ab; mancha(x, f.x + Math.cos(a) * d, cy + Math.sin(a) * d, r(1.9, 0.9) * e, [41, 78, 50], 0.12, a, 1) }
             if (f.n === Math.floor(f.dura) - 1) for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / n) * 6.2832, d = R * 1.2; x.strokeStyle = tinta(h - 4, s, l - 24, 0.16); x.lineWidth = 0.7; x.beginPath(); x.ellipse(f.x + Math.cos(a) * d, cy + Math.sin(a) * d * 0.92, R * 1.15, R * 0.62, a, 0, 6.2832); x.stroke() } // borda de tinta seca
         }
-        let raf = 0, ux = 0, uy = 0, anda = 0
-        const laco = () => { let vivo = false; const agora = performance.now(); pes.forEach((p) => { if (p.h.length || p.f.length) { p.h = p.h.filter((h) => { cresce(p, h); return !h.fim }); p.f = p.f.filter((f) => { abre(p.x, f); return f.n < f.dura }); if (!p.h.length && !p.f.length) p.seca = agora + (vida > 0 ? vida * 1000 * r(1.25, 0.75) : 1e12); vivo = true } else if (!p.indo) { if (agora > p.seca) some(p); else if (vida > 0) vivo = true } }); raf = vivo ? requestAnimationFrame(laco) : 0 }
+        let raf = 0, ux = 0, uy = 0, anda = 0, ult = 0, resto = 0
+        const laco = () => { // o crescimento anda pelo relógio (60 passos por segundo), igual em qualquer monitor
+            let vivo = false; const agora = performance.now(); resto = Math.min(100, resto + (ult ? agora - ult : 16.7)); ult = agora; const passos = Math.floor(resto / 16.6); resto -= passos * 16.6
+            pes.forEach((p) => { if (vida > 0 && !p.indo && agora - p.nasceu > (vida + 5) * 1000) { some(p); return } if (p.indo) return; if (p.h.length || p.f.length) { for (let k = 0; k < passos; k++) { p.h = p.h.filter((h) => { cresce(p, h); return !h.fim }); p.f = p.f.filter((f) => { abre(p.x, f); return f.n < f.dura }) } if (!p.h.length && !p.f.length) p.seca = agora + (vida > 0 ? vida * 1000 * r(1.25, 0.75) : 1e12); vivo = true } else if (!p.indo) { if (agora > p.seca) some(p); else if (vida > 0) vivo = true } }); raf = vivo ? requestAnimationFrame(laco) : 0; if (!vivo) ult = 0 }
         const passa = (e: PointerEvent) => {
             if (document.querySelector('[role="dialog"]')) return; const b = raiz.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (x < 0 || y < 0 || x > b.width || y > b.height) { ux = 0; return }
             const d = ux ? Math.hypot(x - ux, y - uy) : 0; ux = x; uy = y; anda += Math.min(d, 170); const passo = 900 / Math.max(1, quantidade); if (e.type === "pointerdown") anda += passo * 1.5; let k = 0; while (anda > passo && k++ < 2) { anda -= passo; planta(x + r(16, -16), y, lim(d / 60)) } if (pes.length && !raf) raf = requestAnimationFrame(laco)
