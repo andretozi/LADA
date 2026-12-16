@@ -18,15 +18,15 @@ export default function RevistaCapa({ foto, nome = "Revista LADA", edicao = "Edi
     const sai = () => { const s = ref.current!.style; s.setProperty("--rx", "0deg"); s.setProperty("--ry", "-16deg") }
     const T: any = link ? "a" : "div"
     return (
-        <div ref={ref} className="lada-rv" style={{ width: "100%", display: "flex", justifyContent: "center", padding: `${w * 0.05}px 0 ${w * 0.12}px`, boxSizing: "border-box", perspective: 1500, ...style }}>
+        <div ref={ref} className="lada-rv" style={{ width: "100%", display: "flex", justifyContent: "center", padding: `${w * 0.05}px 0 ${w * 0.12}px`, boxSizing: "border-box", ...style }}>
             <style>{`
 .lada-rv .ex{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,-16deg));transition:transform .35s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
 .lada-rv .cp{transform-origin:0 50%;transition:transform .7s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
 .lada-rv .alvo{display:block;position:relative;text-decoration:none;color:inherit;outline:none}.lada-rv .alvo:focus-visible{outline:2px solid #7E6030;outline-offset:10px;border-radius:6px}
 @media(hover:hover){.lada-rv .alvo:hover .cp{transform:rotateY(-34deg)}}.lada-rv .alvo:focus-visible .cp{transform:rotateY(-34deg)}`}</style>
-            <T className="alvo" {...(link ? { href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": `${nome}, ${edicao}: ler a edição` } : {})} onPointerMove={mv} onPointerLeave={sai} style={{ width: w, height: h }}>
+            <T className="alvo" {...(link ? { href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": `${nome}, ${edicao}: ler a edição` } : {})} onPointerMove={mv} onPointerLeave={sai} style={{ width: w, height: h, perspective: 1500 }}>
                 <div className="ex" style={{ position: "absolute", inset: 0 }}>
-                    <div style={{ position: "absolute", inset: "2% -3% -3% 3%", boxShadow: "0 40px 60px -12px rgba(38,44,24,.5),18px 22px 34px -6px rgba(38,44,24,.35)", transform: "translateZ(-16px)" }} />
+                    <div style={{ position: "absolute", inset: "4% -2% -4% 4%", background: "rgba(30,38,20,.55)", filter: "blur(22px)", transform: "translateZ(-18px)" }} />
                     {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} style={{ position: "absolute", inset: 0, background: i % 2 ? "#e9e3d4" : "#fbf8f0", transform: `translate3d(${(5 - i) * 1.1}px,${(5 - i) * 0.5}px,${-12 + i * 2}px)`, borderRadius: "1px 3px 3px 1px", boxShadow: "0 0 1px rgba(60,50,30,.5)" }} />)}
                     <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg,#d9d2c0,#fbf8f0 14%)", borderRadius: "1px 3px 3px 1px", padding: "13% 11% 8% 16%", boxSizing: "border-box", color: "#173323" }}>
                         <div style={{ font: `600 ${w * 0.082}px/1.1 ${SERIF}` }}>Nesta edição</div>
