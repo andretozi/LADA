@@ -27,7 +27,8 @@ export default function Abertura({ palavra = "LADA", copas, cor = "#F4EFE3", alt
     const alto = altura + (cel ? 15 : w < h ? 10 : 0) // no celular a mata sobe para dar lugar ao texto
     const mw = Math.max(w * 1.07, (h * (alto / 100)) / R), mh = mw * R
     const fs = Math.min(w * (cel ? 0.365 : 0.302), h * 0.62)
-    const linha = cel ? Math.max(175, Math.min(h - mh * 0.79, h - 512)) : Math.min(h - mh * (w < h ? 0.75 : 0.62), w < 1200 ? Math.max(260, h - 432) : h) // onde as letras encostam na mata
+    const tela = typeof window !== "undefined" && window.innerWidth - w < 40 ? Math.max(w, window.innerWidth) : w // largura com a barra de rolagem
+    const linha = cel ? Math.max(175, Math.min(h - mh * 0.79, h - 512)) : Math.min(h - mh * (w < h ? 0.75 : 0.62), tela < 1200 ? Math.max(260, h - 432) : h) // onde as letras encostam na mata
     const mask = "linear-gradient(to bottom,#000 72%,rgba(0,0,0,.6) 86%,transparent 100%)"
     return (
         <div ref={raiz} aria-hidden style={{ position: "relative", width: "100%", height: "100%", overflow: "clip", ...style } as any}>
