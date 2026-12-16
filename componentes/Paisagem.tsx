@@ -22,8 +22,8 @@ vec3 a=texture2D(A,capa(qa,ra,1.07+.05*e)).rgb*(1.-da),b=texture2D(B,capa(qb,rb,
 vec3 c=mix(a,b,k);
 float nb=fbm(vec2(u.x*3.+t*.035,u.y*4.6-t*.01)+fbm(u*3.+t*.02)*.9);
 float alt=smoothstep(.75,.05,u.y);float tr=e*(1.-e)*4.;
-vec3 cor=mix(vec3(.63,.71,.67),vec3(.2,.28,.25),mix(step(.45,da),step(.45,db),k));
-c=mix(c,cor,clamp((nb-.42)*1.5*alt*fog*.55+tr*.3*smoothstep(.25,.75,nb)*fog,0.,.75));
+vec3 cor=mix(vec3(.5,.59,.55),vec3(.2,.28,.25),mix(step(.45,da),step(.45,db),k));
+c=mix(c,cor,clamp((nb-.42)*1.5*alt*fog*.55+tr*.2*smoothstep(.25,.75,nb)*fog,0.,.75));
 c+=vaga(u+par*2.,mix(fa,fb,k));
 c+=(h(gl_FragCoord.xy+fract(t)*61.)-.5)*.018;
 gl_FragColor=vec4(c,1.);}`
@@ -55,7 +55,7 @@ export default function Paisagem({ cenas = [], neblina = 1, movimento = 1, style
         let morto = false, raf = 0, pos = 0, alvoPos = 0, py = 0, mx = 0, my = 0, sx = 0, sy = 0, t0 = performance.now(), medida = 0, tops: number[] = []
         const tam = () => { const d = Math.min(window.devicePixelRatio || 1, cel ? 1.25 : 1.25); cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.clientHeight * d); gl.viewport(0, 0, cv.width, cv.height) }
         const mede = () => { tops = validas.map((c, i) => { const e = document.getElementById(c.secao); return e ? e.getBoundingClientRect().top + window.scrollY : i === 0 ? 0 : 1e9 }) }
-        const rol = () => { const H = window.innerHeight, y = window.scrollY; let v = 0; for (let i = 1; i < tops.length; i++) { const a = tops[i] - H * 0.85, b = tops[i] - H * 0.15; v += Math.min(1, Math.max(0, (y - a) / (b - a))) } alvoPos = v }
+        const rol = () => { const H = window.innerHeight, y = window.scrollY; let v = 0; for (let i = 1; i < tops.length; i++) { const a = tops[i] - H * 0.94, b = tops[i] - H * 0.46; v += Math.min(1, Math.max(0, (y - a) / (b - a))) } alvoPos = v }
         const laco = (t: number) => {
             raf = requestAnimationFrame(laco)
             if (t - medida > 900) { medida = t; mede() }
