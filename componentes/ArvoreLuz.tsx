@@ -55,7 +55,9 @@ export default function ArvoreLuz(props: Props) {
     const [larg, setLarg] = React.useState(1200), m = larg < 760
     React.useLayoutEffect(() => { const r = raiz.current; if (!r) return; const f = () => setLarg(r.clientWidth || 1200); f(); const o = new ResizeObserver(f); o.observe(r); return () => o.disconnect() }, [])
     React.useEffect(() => {
-        const R = raiz.current, F = fundo.current; if (!R || !F) return; const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        const R = raiz.current, F = fundo.current; if (!R || !F) return
+        // quem pede menos movimento no aparelho vê a mesma árvore, mas só com brilho: nada voa nem balança
+        const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         const bola = (a: string, b: string, c: string) => { const l = document.createElement("canvas"); l.width = l.height = 32; const g = l.getContext("2d")!, d = g.createRadialGradient(16, 16, 0, 16, 16, 16); d.addColorStop(0, a); d.addColorStop(0.2, b); d.addColorStop(0.46, c); d.addColorStop(1, "rgba(255,190,80,0)"); g.fillStyle = d; g.fillRect(0, 0, 32, 32); return l }
         const LUZ = [bola("#FFFBE8", brilho, "rgba(255,190,84,.26)"), bola("#FBFFE0", "#DDE58A", "rgba(178,200,96,.24)")]
         let A: any = null, telas: { c: HTMLCanvasElement; x: CanvasRenderingContext2D; y: number; h: number; a: number; b: number }[] = [], aceso = new Float32Array(0), frente = -1e4, dpr = 1, W = 0, H = 0, raf = 0, ant = 0, t = 0, vis = false, vivo = true, mx = -1e4, my = -1e4, gx = -1e4, gy = -1e4
@@ -64,18 +66,18 @@ export default function ArvoreLuz(props: Props) {
             const b = R.getBoundingClientRect(); if (!b.width || !b.height) return; const k = R.offsetWidth / b.width || 1 // no editor do Framer o bloco aparece reduzido
             W = R.offsetWidth; H = R.offsetHeight; const q = (e: Element) => { const z = e.getBoundingClientRect(); return { left: (z.left - b.left) * k, right: (z.right - b.left) * k, top: (z.top - b.top) * k, bottom: (z.bottom - b.top) * k, width: z.width * k, height: z.height * k } }
             const tx = Array.from(R.querySelectorAll("[data-parte]")).map((e) => Object.assign(q(e), { palavra: q(e.querySelector("[data-palavra]")!), sub: q(e.querySelector("[data-sub]")!).right })) as any[], nos = Array.from(R.querySelectorAll("[data-no]")).map((e) => { const z = q(e); return { x: (z.left + z.right) / 2, y: (z.top + z.bottom) / 2, r: z.width / 2 } })
-            A = plantar(W, H, W < 760, tx, nos); const velho = aceso; aceso = new Float32Array(A.n); if (velho.length || estatico || calmo) for (let i = 0; i < A.n; i++) aceso[i] = estatico || calmo || A.D[i * A.C + 1] < frente ? 1 : 0
+            A = plantar(W, H, W < 760, tx, nos); const velho = aceso; aceso = new Float32Array(A.n); if (velho.length || estatico) for (let i = 0; i < A.n; i++) aceso[i] = estatico || A.D[i * A.C + 1] < frente ? 1 : 0
             F.textContent = ""; dpr = Math.min(window.devicePixelRatio || 1, 1.5); telas = []; const hh = H + 40
             for (let y = 0; y < hh; y += FOLHA) { const c = document.createElement("canvas"), h = Math.min(FOLHA, hh - y); c.width = Math.round(W * dpr); c.height = Math.round(h * dpr); c.style.cssText = `position:absolute;left:0;top:${y}px;width:${W}px;height:${h}px;display:block`; F.appendChild(c); const busca = (v: number) => { let a = 0, z = A.n; while (a < z) { const g = (a + z) >> 1; if (A.D[g * A.C + 1] < v) a = g + 1; else z = g } return a }; telas.push({ c, x: c.getContext("2d")!, y, h, a: busca(y - 60), b: busca(y + h + 60) }) }
-            if (estatico || calmo) telas.forEach((z) => pinta(z, 0))
+            if (estatico) telas.forEach((z) => pinta(z, 0))
         }
         const pinta = (z: any, dt: number) => {
             const { D, C } = A, g = z.x as CanvasRenderingContext2D; g.setTransform(dpr, 0, 0, dpr, 0, -z.y * dpr); g.clearRect(0, z.y, W, z.h); g.globalCompositeOperation = "lighter"
             for (let i = z.a; i < z.b; i++) {
                 const o = i * C, y0 = D[o + 1], f0 = D[o + 3]; let l = aceso[i]; if (l < 1 && y0 < frente && y0 >= z.y && y0 < z.y + z.h) { l = Math.min(1, l + dt * (1.5 + (i % 7) * 0.14)); aceso[i] = l } if (l <= 0 || f0 < 0.02) continue
-                const fa = D[o + 7], s = D[o + 5], gr = D[o + 8], e = 1 - suave(l), vento = s < 0 ? 2.6 : s < 120 ? 1.5 : 0.35; let x = D[o] + Math.sin(t * 0.7 + fa + y0 * 0.01) * vento + Math.cos(fa * 5) * e * 90, y = y0 + Math.cos(t * 0.6 + fa * 2) * vento * 0.6 + Math.sin(fa * 5) * e * 70, a = f0 * l * (0.78 + 0.22 * Math.sin(t * (1 + (i % 5) * 0.28) + fa * 3)), tam = D[o + 2] * (1 + e * 0.8)
+                const fa = D[o + 7], s = D[o + 5], gr = D[o + 8], e = calmo ? 0 : 1 - suave(l), vento = calmo ? 0 : s < 0 ? 2.6 : s < 120 ? 1.5 : 0.35; let x = D[o] + Math.sin(t * 0.7 + fa + y0 * 0.01) * vento + Math.cos(fa * 5) * e * 90, y = y0 + Math.cos(t * 0.6 + fa * 2) * vento * 0.6 + Math.sin(fa * 5) * e * 70, a = f0 * l * (0.78 + 0.22 * Math.sin(t * (1 + (i % 5) * 0.28) + fa * 3)), tam = D[o + 2] * (1 + e * 0.8)
                 const pu = (((s - t * 150 + D[o + 4] * 137) % 980) + 980) % 980; if (s >= 0 && pu < 70) { const q = 1 - pu / 70; a += 0.62 * q * l * lim(f0 * 3); tam *= 1 + q * 0.75 } // seiva de luz descendo
-                const dx = x - gx, dy = y - gy, d2 = dx * dx + dy * dy; if (d2 < 12100) { const d = Math.sqrt(d2) || 1, q = 1 - d / 110, w = q * q; x += (dx / d) * w * 24; y += (dy / d) * w * 24; a += w * 0.4 * lim(f0 * 3); tam *= 1 + w * 0.5 }
+                const dx = x - gx, dy = y - gy, d2 = dx * dx + dy * dy; if (d2 < 12100) { const d = Math.sqrt(d2) || 1, q = 1 - d / 110, w = q * q; if (!calmo) { x += (dx / d) * w * 24; y += (dy / d) * w * 24 } a += w * 0.4 * lim(f0 * 3); tam *= 1 + w * 0.5 }
                 if (algum > 0.01) { const q = gr >= 0 ? fc[gr] : 0, reg = y0 < A.y1 ? 0 : y0 < A.y2 ? 1 : 2, u = Math.max(q, fp[reg]); a *= mix(1, u > 0 ? 1 + 0.55 * u : 0.5, algum); if (u > 0) tam *= 1 + 0.22 * u }
                 if (a < 0.02) continue; const r = tam * 2.1; g.globalAlpha = a > 1 ? 1 : a; g.drawImage(LUZ[D[o + 6]], x - r, y - r, r * 2, r * 2)
             } g.globalAlpha = 1
@@ -88,7 +90,7 @@ export default function ArvoreLuz(props: Props) {
                 R.querySelectorAll<HTMLElement>("[data-surge]").forEach((e) => { if (e.dataset.surge !== "1" && e.getBoundingClientRect().top < V * 0.86) { e.dataset.surge = "1"; e.style.opacity = "1"; e.style.transform = "none" } })
             } if (vis && vivo) raf = requestAnimationFrame(laco)
         }
-        const pede = () => { if (!raf && vis && vivo && !estatico && !calmo) { ant = performance.now(); raf = requestAnimationFrame(laco) } }
+        const pede = () => { if (!raf && vis && vivo && !estatico) { ant = performance.now(); raf = requestAnimationFrame(laco) } }
         const mv = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; mx = e.clientX - R.getBoundingClientRect().left; my = e.clientY }
         const ro = new ResizeObserver(() => { if (vivo) { monta(); pede() } }); ro.observe(R); (document as any).fonts?.ready?.then(() => vivo && monta()); const io = new IntersectionObserver((e) => { vis = e[0].isIntersecting; pede() }, { rootMargin: "10% 0px" }); io.observe(R); window.addEventListener("pointermove", mv, { passive: true })
         return () => { vivo = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener("pointermove", mv) }
