@@ -126,7 +126,7 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, entra
                     </div>
                 )}
                 {cel && <span style={{ flex: 1 }} />}
-                {!cel && entrar?.label && <a href={entrar.link || "/entrar"} style={{ font: `500 16px/42px ${SANS}`, color: "#F4EFE3", textDecoration: "none", padding: "0 18px 0 12px", whiteSpace: "nowrap", textShadow: "0 1px 8px rgba(8,20,13,.45)" }}>{entrar.label}</a>}
+                {!cel && entrar?.label && <a href={entrar.link || "/entrar"} className="lada-ent" style={{ position: "relative", zIndex: 1, font: `500 16px/42px ${SANS}`, color: "#F4EFE3", textDecoration: "none", padding: "0 18px 0 12px", whiteSpace: "nowrap", textShadow: "0 1px 8px rgba(8,20,13,.45)" }}>{entrar.label}</a>}
                 {cta && <a className="lada-cta" href={cta.link} onClick={participar} style={{ font: `600 16px/44px ${SANS}`, padding: cel ? "0 18px" : "0 24px", borderRadius: 24, color: "#10261A", textDecoration: "none", whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#D9B574 52%,#C6A062)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 3px rgba(94,60,20,.28),0 6px 16px -6px rgba(0,0,0,.5)" }}>{cta.label}</a>}
                 {cel && (
                     <button type="button" onClick={() => setAberto(true)} aria-label="Abrir menu" aria-expanded={aberto} style={{ position: "relative", width: 44, height: 44, borderRadius: "50%", border: 0, background: "rgba(255,255,255,.12)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", color: "#F4EFE3", display: "grid", placeItems: "center", cursor: "pointer" }}>
