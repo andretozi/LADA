@@ -62,9 +62,10 @@ function criar(T: any, cv: HTMLCanvasElement, fotos: Foto[], cfg: any) {
         if (!st.arr) { st.ry += (st.vx + cfg.spin * 0.11 * (1 - mu)) * dt; st.rx += st.vy * dt; st.vx *= Math.exp(-2.1 * dt); st.vy *= Math.exp(-2.6 * dt); st.rx += (0.12 - st.rx) * (1 - Math.exp(-0.5 * dt)); st.mpv *= Math.exp(-3 * dt); st.mp += st.mpv * dt }
         st.rx = clamp(st.rx, -1.15, 1.15)
         const gy = st.ry + giro * 2.6 * cfg.scroll, gx = st.rx + (giro - 0.5) * 0.35 * cfg.scroll
-        const alt = cel ? st.W / st.H : 1, base = cel ? 16.4 / Math.max(0.62, alt * 1.25) * 0.82 : 11.6
+        const alt = cel ? st.W / st.H : 1, base = cel ? 16.4 / Math.max(0.62, alt * 1.25) * 0.82 : 11.6 * Math.max(1, (1.04 * st.H) / st.W)
         const d = T.MathUtils.lerp(T.MathUtils.lerp(base + (1 - sai(monta)) * 5, base * 0.66, perto), 11.2, mu); st.dist = d
-        cam.position.set(0, 0, d); cam.lookAt(0, 0, 0)
+        const sobe = cel ? -0.07 * Math.tan((cam.fov * Math.PI) / 360) * d * (1 - mu) * (1 - perto) : 0
+        cam.position.set(0, sobe, d); cam.lookAt(0, sobe, 0)
         glo.rotation.set(gx * (1 - mu) , gy, 0); glo.updateMatrixWorld(); inv.copy(glo.quaternion).invert()
         // medidas do mural
         const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 11.2, vw = vh * cam.aspect, cols = st.cols, gap = vw * 0.012, cw = (vw * (cel ? 0.92 : 0.78) - gap * (cols - 1)) / cols, chh = cw * 0.74, lin = Math.ceil(fotos.length / cols), tot = lin * (chh + gap); st.mh = Math.max(0, tot - vh * 0.72); st.esc = vh / st.H
@@ -171,14 +172,14 @@ export default function GloboFotos({ photos = [], titulo = "Nossos encontros", d
             <div ref={palco} role="group" tabIndex={0} aria-label={`Globo com ${fotos.length} fotos dos eventos. Setas giram, Enter abre as fotos.`} onKeyDown={tecla} style={{ position: estatico ? "relative" : "sticky", top: 0, width: "100%", height: estatico ? 860 : "100vh", maxHeight: "100%", overflow: "hidden", touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" }}>
                 <h2 ref={tit} aria-label={titulo} style={{ position: "absolute", inset: 0, margin: 0, font: `500 clamp(52px,8.2vw,168px)/1 ${SERIF}`, letterSpacing: "-.015em", color: "#F4EFE3", whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 2px 40px rgba(6,14,9,.5)" }}>
                     <span aria-hidden style={{ position: "absolute", left: "clamp(20px,4.2vw,90px)", top: "clamp(104px,17vh,190px)" }}>{partes[0]}</span>
-                    <span aria-hidden style={{ position: "absolute", right: "clamp(20px,4.2vw,90px)", bottom: "clamp(170px,21vh,230px)" }}>{partes[1]}</span>
+                    <span aria-hidden style={{ position: "absolute", right: "clamp(20px,4.2vw,90px)", bottom: "clamp(190px,21vh,230px)" }}>{partes[1]}</span>
                 </h2>
                 <canvas ref={cv} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
                 {!fotos.length && <p style={{ position: "absolute", left: 0, right: 0, bottom: "30%", textAlign: "center", color: "#F4EFE3", font: `400 18px ${SANS}` }}>Adicione as fotos dos eventos no painel da direita.</p>}
                 <div ref={leg} aria-hidden style={{ position: "absolute", left: 0, top: 0, opacity: 0, transition: "opacity .18s", padding: "8px 14px", borderRadius: 18, background: "rgba(12,29,20,.78)", WebkitBackdropFilter: "blur(8px)", backdropFilter: "blur(8px)", color: "#F4EFE3", font: `500 15px ${SANS}`, whiteSpace: "nowrap", pointerEvents: "none" }} />
-                <div style={{ position: "absolute", left: 0, right: 0, bottom: "clamp(96px,11vh,118px)", display: "flex", flexWrap: "wrap", gap: "12px 18px", justifyContent: "space-between", alignItems: "center", padding: "0 clamp(20px,4.2vw,90px)", pointerEvents: "none" }}>
-                    <span style={{ font: `400 17px/1.4 ${SANS}`, color: "rgba(244,239,227,.9)", textShadow: "0 1px 12px rgba(0,0,0,.9)", maxWidth: 260 }}>{dica}</span>
-                    <button type="button" aria-pressed={mural} onClick={() => setMural((m) => !m)} style={{ pointerEvents: "auto", font: `500 16px ${SANS}`, minHeight: 46, padding: "0 22px", borderRadius: 24, border: "1px solid rgba(244,239,227,.4)", background: "rgba(12,29,20,.55)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", color: "#F4EFE3", cursor: "pointer" }}>{mural ? "Voltar ao globo" : "Ver em mural"}</button>
+                <div style={{ position: "absolute", left: 0, right: 0, bottom: "clamp(96px,calc(11vh + max(0px,700px - 100vw)),126px)", display: "flex", gap: "12px 16px", justifyContent: "space-between", alignItems: "center", padding: "0 clamp(20px,4.2vw,90px)", pointerEvents: "none" }}>
+                    <span style={{ font: `400 17px/1.4 ${SANS}`, color: "rgba(244,239,227,.9)", textShadow: "0 1px 12px rgba(0,0,0,.9)", maxWidth: 260, minWidth: 0, opacity: mural ? 0 : 1, transition: "opacity .3s" }}>{dica}</span>
+                    <button type="button" aria-pressed={mural} onClick={() => setMural((m) => !m)} style={{ pointerEvents: "auto", flex: "none", font: `500 16px ${SANS}`, minHeight: 46, padding: "0 22px", borderRadius: 24, border: "1px solid rgba(244,239,227,.4)", background: "rgba(12,29,20,.55)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", color: "#F4EFE3", cursor: "pointer" }}>{mural ? "Voltar ao globo" : "Ver em mural"}</button>
                 </div>
             </div>
             {aberta && createPortal(<Visor fotos={fotos} ini={aberta.i} de={aberta.de} sair={() => setAberta(null)} />, document.body)}
