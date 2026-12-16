@@ -46,9 +46,9 @@ export default function Acervo({ items = [], style }: Props) {
                         return (
                             <li key={i} className="lada-linha" style={{ display: "flex", flexWrap: "wrap", gap: "12px 20px", alignItems: "center", padding: "18px 8px", borderBottom: "1px solid rgba(23,51,35,.2)" }}>
                                 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                                    <div style={{ font: `500 14px ${SANS}`, color: "#5E1F22" }}>{[it.kind, it.theme].filter(Boolean).join(" · ")}</div>
+                                    <div style={{ font: `500 14px ${SANS}`, color: "#5E1F22" }}>{[it.kind, it.theme].filter(Boolean).join(", ")}</div>
                                     <div style={{ font: `600 24px/1.18 ${SERIF}`, margin: "3px 0" }}>{it.title}</div>
-                                    <div style={{ font: `400 15px ${SANS}`, color: "rgba(23,51,35,.78)" }}>{[it.authors, it.year].filter(Boolean).join(" · ")}</div>
+                                    <div style={{ font: `400 15px ${SANS}`, color: "rgba(23,51,35,.78)" }}>{[it.authors, it.year].filter(Boolean).join(", ")}</div>
                                 </div>
                                 <div style={{ display: "flex", gap: 8 }}>
                                     <button style={acao} onClick={() => citar(it, i)}>{copiado === i ? "Citação copiada" : "Copiar citação"}</button>

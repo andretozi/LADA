@@ -286,8 +286,8 @@ export default function EstanteLivros({ people = [], prateleiras = 3, objetos = 
                             )
                         })}
                         {/* sombra da tábua de cima e penumbra do lado esquerdo */}
-                        <div aria-hidden style={{ position: "absolute", left: post, right: post, top: 0, height: "46%", background: "linear-gradient(rgba(8,4,2,.62),rgba(8,4,2,.2) 45%,transparent)", pointerEvents: "none", zIndex: 3 }} />
-                        <div aria-hidden style={{ position: "absolute", left: post, width: "17%", top: 0, bottom: Math.round(47 * s), background: "linear-gradient(90deg,rgba(8,4,2,.5),transparent)", pointerEvents: "none", zIndex: 3 }} />
+                        <div aria-hidden style={{ position: "absolute", left: post, right: post, top: 0, height: "46%", background: "linear-gradient(rgba(8,4,2,.55),rgba(8,4,2,.12) 45%,transparent)", pointerEvents: "none", zIndex: 3 }} />
+                        <div aria-hidden style={{ position: "absolute", left: post, width: "17%", top: 0, bottom: Math.round(47 * s), background: "linear-gradient(90deg,rgba(8,4,2,.24),transparent)", pointerEvents: "none", zIndex: 3 }} />
                         {a.rot.map((r, j) => <div key={"r" + j} aria-hidden style={{ position: "absolute", left: marg + r.x + 2, bottom: Math.round(4 * s), height: Math.round(36 * s) + 4, padding: "0 10px", display: "flex", alignItems: "center", font: `600 ${cel ? 11.5 : 13.5}px/1 ${SANS}`, color: "#2b1a0c", whiteSpace: "nowrap", borderRadius: 2, background: "linear-gradient(180deg,#f2d999,#c79f57 55%,#a87f3d)", boxShadow: "0 1px 0 rgba(255,245,210,.7) inset,0 2px 4px rgba(0,0,0,.6)", zIndex: 4 }}>{r.t}</div>)}
                     </div>
                 ))}
