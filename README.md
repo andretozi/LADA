@@ -9,14 +9,14 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `Mundo.tsx` | O cenário inteiro do site: a serra com o nome LADA, o mergulho na mata com a rolagem e a luz que muda em cada seção, com vaga-lumes, araras, borboletas e bichos que passam |
 | `IguanaViva.tsx` + `iguana.bin` | Iguana 3D que anda pela tela, pula no cursor, fica pendurada até cansar e cai |
 | `Menu.tsx` | Menu de vidro flutuante, com rolagem suave até as seções e passagem em anéis para a entrada; qualquer link para `#quero-participar` abre a ficha de inscrição |
-| `TextoLuz.tsx` | Texto formado por pontos de vagalume, em cerca de 2 segundos, pronto quando chega ao centro da tela |
-| `Eixos.tsx` | "O que fazemos": quatro nomes grandes com os desenhos da marca |
-| `ArvoreLuz.tsx` | Visão, Missão e Valores como copa, tronco e raízes de uma árvore de luz; as raízes levam à Nossa rede, e cada ícone abre o Instagram do perfil |
+| `TextoLuz.tsx` | Texto formado por pontos de vagalume. Fora da página: as frases agora fazem parte da `ArvoreLuz` |
+| `Eixos.tsx` | "O que fazemos" em quatro nomes grandes. Fora da página: os ícones agora ficam nos galhos da `ArvoreLuz` |
+| `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: os vagalumes escrevem as frases de Quem somos, descem e montam a árvore; "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e Nossa rede embaixo da terra. Subindo a página, ela se desmonta |
 | `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
 | `Acervo.tsx` e `RevistaCapa.tsx` | Busca da produção científica e exemplar 3D da revista |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural. No fim, as fotos se desfazem em vagalumes que formam os anéis do calendário |
 | `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
-| `JardimVintage.tsx` | Flores de aquarela que brotam por onde o cursor passa, só em Faça Parte e Contato (componente próprio, com fundo transparente) |
+| `JardimVintage.tsx` | Flores de aquarela que brotam por onde o cursor passa e somem sozinhas depois de alguns segundos (`vida`, `maximo`), só em Faça Parte e Contato |
 | `FolhaHerbario.tsx` | O papel antigo da ficha de inscrição |
 | `Entrada.tsx` | Telas `/entrar` e `/cadastro` (campo "Tela" no painel): a iguana da marca caça um vagalume. Ele escreve os textos com luz, a língua se estica e vira os campos, e no fim fica presa num tronco caído até a pessoa entrar ou sair da página. O botão Entrar é um enxame de vagalumes que sai do tronco. Os olhos se fecham na senha. No cadastro são três campos, e ela alcança o vagalume. São só as telas: ainda não existe login por trás, e nada é enviado nem guardado |
 | `CorNoEditor.tsx` | Cor de apoio que aparece só no editor do Framer, para o texto escuro continuar legível ao editar |
