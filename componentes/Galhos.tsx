@@ -8,7 +8,7 @@ interface Props { esquerda: number; direita: number; tom: number; style?: React.
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight any-prefer-fixed
  */
-export default function Galhos({ esquerda = 46, direita = 44, tom = 0.62, style }: Props) {
+export default function Galhos({ esquerda = 34, direita = 40, tom = 0.62, style }: Props) {
     const ref = React.useRef<HTMLDivElement>(null), estatico = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
     React.useEffect(() => {
         const r = ref.current; if (!r || estatico) return; let raf = 0, vis = false, mx = 0, my = 0, sx = 0, sy = 0; const [a, b] = Array.from(r.children) as HTMLElement[]
@@ -19,14 +19,14 @@ export default function Galhos({ esquerda = 46, direita = 44, tom = 0.62, style 
     const f = `brightness(${tom}) saturate(.85)`
     return (
         <div ref={ref} aria-hidden style={{ position: "relative", width: "100%", height: "100%", pointerEvents: "none", ...style }}>
-            <img src={G.e} alt="" loading="lazy" decoding="async" style={{ position: "absolute", left: "-3%", top: -56, width: `${esquerda}%`, minWidth: 360, filter: f, transformOrigin: "0 0", WebkitMaskImage: "radial-gradient(100% 100% at 0 0,#000 48%,rgba(0,0,0,.55) 72%,transparent 97%)", maskImage: "radial-gradient(100% 100% at 0 0,#000 48%,rgba(0,0,0,.55) 72%,transparent 97%)" }} />
-            <img src={G.d} alt="" loading="lazy" decoding="async" style={{ position: "absolute", right: "-3%", bottom: -56, width: `${direita}%`, minWidth: 340, filter: f, transformOrigin: "100% 100%", WebkitMaskImage: "radial-gradient(100% 100% at 100% 78%,#000 42%,rgba(0,0,0,.5) 62%,transparent 78%)", maskImage: "radial-gradient(100% 100% at 100% 78%,#000 42%,rgba(0,0,0,.5) 62%,transparent 78%)" }} />
+            <img src={G.e} alt="" loading="lazy" decoding="async" style={{ position: "absolute", left: "-2%", top: 0, width: `${esquerda}%`, minWidth: 220, filter: f, transformOrigin: "0 50%", WebkitMaskImage: "radial-gradient(96% 50% at 0 48%,#000 34%,rgba(0,0,0,.5) 68%,transparent 100%)", maskImage: "radial-gradient(96% 50% at 0 48%,#000 34%,rgba(0,0,0,.5) 68%,transparent 100%)" }} />
+            <img src={G.d} alt="" loading="lazy" decoding="async" style={{ position: "absolute", right: "-2%", bottom: 0, width: `${direita}%`, minWidth: 220, filter: f, transformOrigin: "100% 50%", WebkitMaskImage: "radial-gradient(96% 50% at 100% 50%,#000 34%,rgba(0,0,0,.5) 68%,transparent 100%)", maskImage: "radial-gradient(96% 50% at 100% 50%,#000 34%,rgba(0,0,0,.5) 68%,transparent 100%)" }} />
         </div>
     )
 }
 Galhos.displayName = "Galhos sobre a estante"
 addPropertyControls(Galhos, {
-    esquerda: { type: ControlType.Number, title: "Esquerda", defaultValue: 46, min: 0, max: 100, unit: "%" },
-    direita: { type: ControlType.Number, title: "Direita", defaultValue: 44, min: 0, max: 100, unit: "%" },
+    esquerda: { type: ControlType.Number, title: "Esquerda", defaultValue: 34, min: 0, max: 100, unit: "%" },
+    direita: { type: ControlType.Number, title: "Direita", defaultValue: 40, min: 0, max: 100, unit: "%" },
     tom: { type: ControlType.Number, title: "Claridade", defaultValue: 0.62, min: 0.2, max: 1.4, step: 0.02 },
 })

@@ -87,7 +87,7 @@ interface Props { titulo: string; texto: string; aviso: string; participar: stri
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight any-prefer-fixed
  */
-export default function Entrada({ titulo = "Área dos integrantes", texto = "Entre com o e-mail cadastrado na Liga.", aviso = "O acesso dos integrantes ainda está em preparação. Em breve você entra por aqui.", participar = "/#faca-parte", voltar = "/", selo, style }: Props) {
+export default function Entrada({ titulo = "Área dos integrantes", texto = "Entre com o e-mail cadastrado na Liga.", aviso = "O acesso dos integrantes ainda está em preparação. Em breve você entra por aqui.", participar = "/#quero-participar", voltar = "/", selo, style }: Props) {
     const estatico = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
     const cv = React.useRef<HTMLCanvasElement>(null), ig = React.useRef<any>(null), [ve, setVe] = React.useState(false), [msg, setMsg] = React.useState(""), [erro, setErro] = React.useState<Record<string, string>>({}), email = React.useRef<HTMLInputElement>(null), senha = React.useRef<HTMLInputElement>(null)
     React.useEffect(() => { if (!cv.current) return; const v = vitral(cv.current, estatico); ig.current = v; return v.fim }, [estatico])

@@ -45,6 +45,15 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, entra
     const [claro, setClaro] = React.useState(false), [rolou, setRolou] = React.useState(false), [lente, setLente] = React.useState<{ x: number; w: number } | null>(null), [filtro, setFiltro] = React.useState<{ url: string; w: number; h: number } | null>(null)
     const [pronto, setPronto] = React.useState(false)
     const cel = w < 1040
+    // qualquer link para #quero-participar, em qualquer lugar do site, abre a ficha de inscrição
+    const abrir = React.useRef(onParticipar); abrir.current = onParticipar
+    React.useEffect(() => {
+        if (estatico) return
+        const clique = (e: MouseEvent) => { if (!abrir.current || e.button || e.metaKey || e.ctrlKey) return; const a = (e.target as Element | null)?.closest?.('a[href$="#quero-participar"]'); if (!a) return; e.preventDefault(); e.stopPropagation(); window.setTimeout(() => abrir.current?.(), 0) }
+        document.addEventListener("click", clique, true)
+        let t = 0; if (window.location.hash === "#quero-participar") t = window.setTimeout(() => { window.history.replaceState(window.history.state, "", window.location.pathname); abrir.current?.() }, 1200) // veio da tela de entrada
+        return () => { clearTimeout(t); document.removeEventListener("click", clique, true) }
+    }, [estatico])
     const links = items.filter((i) => ancora(i.link) !== "inicio")
     const iAtivo = links.findIndex((i) => ancora(i.link) === ativo)
     React.useLayoutEffect(() => {
