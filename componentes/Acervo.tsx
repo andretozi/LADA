@@ -21,19 +21,19 @@ export default function Acervo({ items = [], style }: Props) {
     const achados = items.map((it, i) => ({ it, i })).filter(({ it }) => (!tipo || it.kind === tipo) && (!tema || it.theme === tema) && (!ano || it.year === ano) && limpa(`${it.title} ${it.authors} ${it.theme} ${it.kind}`).includes(limpa(q.trim())))
     const limpar = () => { setQ(""); setTipo(""); setTema(""); setAno("") }
     const citar = (it: Item, i: number) => { navigator.clipboard?.writeText(it.citation || `${it.authors}. ${it.title}. ${it.kind}, LADA, Liga Acadêmica de Direito Ambiental da PUC-SP, São Paulo, ${it.year}.`).then(() => { setCopiado(i); setTimeout(() => setCopiado(-1), 2200) }).catch(() => {}) }
-    const chip = (on: boolean): React.CSSProperties => ({ font: `500 15px ${SANS}`, padding: "9px 16px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "#173323" : "rgba(23,51,35,.28)"}`, background: on ? "#173323" : "transparent", color: on ? "#F4EFE3" : "#173323", transition: "background .2s,color .2s" })
-    const sel: React.CSSProperties = { font: `500 15px ${SANS}`, padding: "9px 14px", borderRadius: 999, border: "1px solid rgba(23,51,35,.28)", background: "transparent", color: "#173323", cursor: "pointer" }
-    const acao: React.CSSProperties = { font: `500 15px ${SANS}`, color: "#173323", background: "transparent", border: "1px solid rgba(23,51,35,.4)", borderRadius: 999, padding: "8px 16px", cursor: "pointer", textDecoration: "none", whiteSpace: "nowrap" }
+    const chip = (on: boolean): React.CSSProperties => ({ font: `${on ? 600 : 400} 17px ${SANS}`, padding: "8px 0", cursor: "pointer", border: 0, borderBottom: `2px solid ${on ? "#5E1F22" : "transparent"}`, background: "none", color: "#173323", opacity: on ? 1 : 0.78, transition: "border-color .25s,opacity .25s" })
+    const sel: React.CSSProperties = { font: `400 17px ${SANS}`, padding: "8px 2px", borderRadius: 0, border: 0, borderBottom: "1px solid rgba(23,51,35,.4)", background: "transparent", color: "#173323", cursor: "pointer" }
+    const acao: React.CSSProperties = { font: `500 16px ${SANS}`, color: "#173323", background: "transparent", border: 0, borderBottom: "1px solid currentColor", borderRadius: 0, padding: "6px 0", cursor: "pointer", textDecoration: "none", whiteSpace: "nowrap" }
     return (
         <div style={{ width: "100%", color: "#173323", ...style }}>
-            <style>{`.lada-ac :focus-visible{outline:2px solid #7E6030;outline-offset:3px}.lada-ac input::placeholder{color:rgba(23,51,35,.62)}.lada-linha{transition:background .25s}.lada-linha:hover{background:rgba(168,203,140,.2)}`}</style>
+            <style>{`.lada-ac :focus-visible{outline:2px solid #7E6030;outline-offset:3px}.lada-ac input::placeholder{color:rgba(23,51,35,.62)}.lada-linha{transition:padding .45s cubic-bezier(.2,.8,.2,1)}.lada-linha:hover{padding-left:20px!important}`}</style>
             <div className="lada-ac">
                 <label style={{ display: "flex", alignItems: "center", gap: 12, borderBottom: "1.5px solid #173323", paddingBottom: 10 }}>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#173323" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
                     <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Buscar no acervo</span>
                     <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busque por título, autor ou tema" style={{ flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", font: `500 22px ${SERIF}`, color: "#173323" }} />
                 </label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "18px 0 10px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 26px", margin: "22px 0 10px" }}>
                     <button style={chip(!tipo)} aria-pressed={!tipo} onClick={() => setTipo("")}>Todos</button>
                     {TIPOS.filter((t) => items.some((i) => i.kind === t)).map((t) => <button key={t} style={chip(tipo === t)} aria-pressed={tipo === t} onClick={() => setTipo(tipo === t ? "" : t)}>{t}</button>)}
                     <select aria-label="Tema" value={tema} onChange={(e) => setTema(e.target.value)} style={sel}><option value="">Todos os temas</option>{unicos("theme").map((t) => <option key={t}>{t}</option>)}</select>
@@ -44,15 +44,15 @@ export default function Acervo({ items = [], style }: Props) {
                     {achados.map(({ it, i }) => {
                         const href = it.file || it.link
                         return (
-                            <li key={i} className="lada-linha" style={{ display: "flex", flexWrap: "wrap", gap: "12px 20px", alignItems: "center", padding: "18px 8px", borderBottom: "1px solid rgba(23,51,35,.2)" }}>
+                            <li key={i} className="lada-linha" style={{ display: "flex", flexWrap: "wrap", gap: "12px 20px", alignItems: "center", padding: "20px 0", borderBottom: "1px solid rgba(23,51,35,.2)" }}>
                                 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
                                     <div style={{ font: `500 14px ${SANS}`, color: "#5E1F22" }}>{[it.kind, it.theme].filter(Boolean).join(", ")}</div>
                                     <div style={{ font: `600 24px/1.18 ${SERIF}`, margin: "3px 0" }}>{it.title}</div>
                                     <div style={{ font: `400 15px ${SANS}`, color: "rgba(23,51,35,.78)" }}>{[it.authors, it.year].filter(Boolean).join(", ")}</div>
                                 </div>
-                                <div style={{ display: "flex", gap: 8 }}>
+                                <div style={{ display: "flex", gap: 22 }}>
                                     <button style={acao} onClick={() => citar(it, i)}>{copiado === i ? "Citação copiada" : "Copiar citação"}</button>
-                                    {href && <a style={{ ...acao, background: "#173323", color: "#F4EFE3", borderColor: "#173323" }} href={href} target="_blank" rel="noopener noreferrer">Abrir PDF</a>}
+                                    {href && <a style={{ ...acao, color: "#5E1F22" }} href={href} target="_blank" rel="noopener noreferrer">Abrir PDF</a>}
                                 </div>
                             </li>
                         )

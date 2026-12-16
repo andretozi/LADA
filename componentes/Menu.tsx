@@ -7,7 +7,7 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
 interface Item { label: string; link?: string }
-interface Props { logo?: { src?: string; alt?: string }; items: Item[]; cta?: Item; instagram?: string; claras?: string; style?: React.CSSProperties }
+interface Props { logo?: { src?: string; alt?: string }; items: Item[]; cta?: Item; entrar?: Item; onParticipar?: () => void; instagram?: string; claras?: string; style?: React.CSSProperties }
 const ancora = (l?: string) => (l && l.includes("#") ? l.split("#")[1] : "")
 // se o item vier sem link, o destino sai do próprio nome ("Quem Somos" → #quem-somos)
 const APELIDOS: Record<string, string> = { "producao-cientifica": "producao" }
@@ -36,8 +36,9 @@ function mapa(w: number, h: number, r: number, borda: number) {
  * @framerSupportedLayoutHeight fixed
  * @framerIntrinsicHeight 96
  */
-export default function MenuLada({ logo, items: itens = [], cta: destaque, instagram, claras = "producao, faca-parte, contato", style }: Props) {
+export default function MenuLada({ logo, items: itens = [], cta: destaque, entrar, onParticipar, instagram, claras = "producao, faca-parte, contato", style }: Props) {
     const items = React.useMemo(() => itens.map((i) => comLink(i)!), [itens]), cta = React.useMemo(() => comLink(destaque), [destaque])
+    const participar = (e: React.MouseEvent) => { setAberto(false); if (onParticipar) { e.preventDefault(); onParticipar() } } // abre a ficha de inscrição, quando ligada
     const estatico = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
     const raiz = React.useRef<HTMLElement>(null), lista = React.useRef<HTMLDivElement>(null)
     const [w, setW] = React.useState(1200), [aberto, setAberto] = React.useState(false), [ativo, setAtivo] = React.useState(""), [sobre, setSobre] = React.useState(-1)
@@ -116,7 +117,8 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, insta
                     </div>
                 )}
                 {cel && <span style={{ flex: 1 }} />}
-                {cta && <a className="lada-cta" href={cta.link} style={{ font: `600 16px/44px ${SANS}`, padding: cel ? "0 18px" : "0 24px", borderRadius: 24, color: "#10261A", textDecoration: "none", whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#D9B574 52%,#C6A062)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 3px rgba(94,60,20,.28),0 6px 16px -6px rgba(0,0,0,.5)" }}>{cta.label}</a>}
+                {!cel && entrar?.label && <a href={entrar.link || "/entrar"} style={{ font: `500 16px/42px ${SANS}`, color: "#F4EFE3", textDecoration: "none", padding: "0 18px 0 12px", whiteSpace: "nowrap", textShadow: "0 1px 8px rgba(8,20,13,.45)" }}>{entrar.label}</a>}
+                {cta && <a className="lada-cta" href={cta.link} onClick={participar} style={{ font: `600 16px/44px ${SANS}`, padding: cel ? "0 18px" : "0 24px", borderRadius: 24, color: "#10261A", textDecoration: "none", whiteSpace: "nowrap", background: "linear-gradient(180deg,#F3DFAE,#D9B574 52%,#C6A062)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 3px rgba(94,60,20,.28),0 6px 16px -6px rgba(0,0,0,.5)" }}>{cta.label}</a>}
                 {cel && (
                     <button type="button" onClick={() => setAberto(true)} aria-label="Abrir menu" aria-expanded={aberto} style={{ position: "relative", width: 44, height: 44, borderRadius: "50%", border: 0, background: "rgba(255,255,255,.12)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", color: "#F4EFE3", display: "grid", placeItems: "center", cursor: "pointer" }}>
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M3 6.5h14M3 13.5h14" /></svg>
@@ -133,7 +135,8 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, insta
                             </div>
                             <div style={{ margin: "auto 0", padding: "20px 0" }}>{links.map((i, n) => <a key={n} className="gr" href={i.link} onClick={() => setAberto(false)} style={{ display: "block", font: `500 clamp(34px,9.4vw,46px)/1.36 ${SERIF}`, color: iAtivo === n ? "#E3C78F" : "#F4EFE3", textDecoration: "none" }}>{i.label}</a>)}</div>
                             <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-                                {cta && <a href={cta.link} onClick={() => setAberto(false)} style={{ font: `600 17px/50px ${SANS}`, padding: "0 28px", borderRadius: 26, color: "#10261A", background: "#E3C78F", textDecoration: "none" }}>{cta.label}</a>}
+                                {cta && <a href={cta.link} onClick={participar} style={{ font: `600 17px/50px ${SANS}`, padding: "0 28px", borderRadius: 26, color: "#10261A", background: "#E3C78F", textDecoration: "none" }}>{cta.label}</a>}
+                                {entrar?.label && <a href={entrar.link || "/entrar"} style={{ font: `500 17px ${SANS}`, color: "#F4EFE3", textUnderlineOffset: 5 }}>{entrar.label}</a>}
                                 {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" style={{ font: `500 17px ${SANS}`, color: "#F4EFE3", textUnderlineOffset: 5 }}>Instagram</a>}
                             </div>
                         </div>
@@ -153,6 +156,8 @@ addPropertyControls(MenuLada, {
     logo: { type: ControlType.ResponsiveImage, title: "Selo" },
     items: { type: ControlType.Array, title: "Itens", control: { type: ControlType.Object, controls: item }, defaultValue: [it("A Liga", "a-liga"), it("Quem Somos", "quem-somos"), it("Produção", "producao"), it("Eventos", "eventos"), it("Agenda", "agenda"), it("Contato", "contato")] },
     cta: { type: ControlType.Object, title: "Destaque", controls: item, defaultValue: it("Faça parte", "faca-parte") },
+    entrar: { type: ControlType.Object, title: "Entrar", controls: item, defaultValue: { label: "Entrar", link: "/entrar" } },
+    onParticipar: { type: ControlType.EventHandler },
     instagram: { type: ControlType.Link, title: "Instagram" },
     claras: { type: ControlType.String, title: "Seções claras", defaultValue: "producao, faca-parte, contato", description: "IDs em que o vidro escurece para o texto continuar legível." },
 })

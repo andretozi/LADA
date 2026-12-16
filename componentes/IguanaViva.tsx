@@ -1,4 +1,5 @@
-// Iguana da LADA: mascote 3D pequena que anda pela tela, segue o cursor, escala as laterais, tropeça e cai.
+// Iguana da LADA: mascote 3D que anda pela tela, segue o cursor, escala as laterais, tropeça e cai.
+// Quando chega embaixo do cursor, ela se agacha, pula, se pendura nele e balança até a força acabar.
 // @framerDisableUnlink
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -112,6 +113,14 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
     const sombra = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true, depthWrite: false }))
     sombra.renderOrder = -1; cena.add(sombra)
 
+    // ---------- folhas que voam quando ela pousa
+    const fl = document.createElement("canvas"); fl.width = 64; fl.height = 32
+    { const c = fl.getContext("2d")!; c.fillStyle = "#fff"; c.beginPath(); c.moveTo(2, 16); c.quadraticCurveTo(26, -8, 62, 16); c.quadraticCurveTo(26, 40, 2, 16); c.fill(); c.globalCompositeOperation = "destination-out"; c.fillRect(6, 15.3, 48, 1.4) }
+    const flT = new T.CanvasTexture(fl), gF = new T.PlaneGeometry(1, 0.5), FL = Array.from({ length: 14 }, (_, i) => { const m = new T.Mesh(gF, new T.MeshBasicMaterial({ map: flT, transparent: true, depthTest: false, color: [0x6f9a4c, 0xa5c882, 0x8a6a35, 0x4f7a45][i % 4] })); m.visible = false; m.renderOrder = 5; cena.add(m); return { m, x: 0, y: 0, vx: 0, vy: 0, r: 0, w: 0, t: 9 } })
+    let flN = 0
+    function folhas(x: number, n: number, f: number) { for (let i = 0; i < n; i++) { const o = FL[flN++ % FL.length]; Object.assign(o, { x: x + rnd(-1.6, 1.6) * k, y: rnd(2, 10), vx: rnd(-190, 190) * f, vy: rnd(150, 420) * f, r: rnd(0, 6), w: rnd(-9, 9), t: 0 }); o.m.visible = true } }
+    function moveFolhas(dt: number) { for (const o of FL) { if (o.t > 1.6) { o.m.visible = false; continue } o.t += dt; o.vy -= 620 * dt; o.vx *= 1 - 1.6 * dt; o.vy *= 1 - 1.5 * dt; o.x += (o.vx + Math.sin(o.t * 9 + o.r) * 34) * dt; o.y = Math.max(3, o.y + o.vy * dt); o.r += o.w * dt * (o.y > 4 ? 1 : 0.1); o.m.position.set(o.x, o.y, 200); o.m.rotation.set(Math.sin(o.t * 7 + o.w) * 0.9, 0, o.r); const e = 0.62 * k; o.m.scale.set(e, e, 1); o.m.material.opacity = clamp((1.6 - o.t) / 0.5, 0, 1) } }
+
     // ---------- mundo: caminho pelas bordas da tela (px, y para cima)
     let W = 1200, H = 800, k = 26, half = 200, RC = 120, TOPO = 120
     let lados = 0, curva = 0, chao = 0, total = 0
@@ -149,12 +158,12 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
     }
 
     // ---------- estado
-    const S: any = { modo: "anda", s: 0, v: 0, alvo: null, dir: 1, t: 0, fase: 0, lado: 0, psi: -0.5, sob: 0, squash: 0, vsq: 0, trip: 0, tonta: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, w: 0, costas: false, tm: 0, passeio: 2, piscar: 2, lid: 0, lingua: 0, tl: 5, olhar: V(0, 0, 1), dorme: false, sono: 0, rol: 0, cx: 0, cy: 0 }
-    const ptr: any = { x: 0, y: 0, t: -99, ativo: false }
+    const S: any = { modo: "anda", s: 0, v: 0, alvo: null, dir: 1, t: 0, fase: 0, lado: 0, psi: -0.5, sob: 0, squash: 0, vsq: 0, trip: 0, tonta: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, w: 0, costas: false, tm: 0, passeio: 2, piscar: 2, lid: 0, lingua: 0, tl: 5, olhar: V(0, 0, 1), dorme: false, sono: 0, rol: 0, cx: 0, cy: 0, agacha: 0, mira: 0, frio: 5, forca: 1, G: { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0 }, phi: 0, phid: 0, el: 0, tv: 0, mao: 2, gx: 2.2, gy: 0.5, dxg: 0, dyg: 0, hb: 0, vhb: 0, pitch: 0, sacode: 0, quicou: false }
+    const ptr: any = { x: 0, y: 0, t: -99, ativo: false, mouse: false, sobre: false, v: 0 }
     const PSI = (d: number, abre = 0.46) => (d > 0 ? -abre : -Math.PI + abre)
     const esp = ["quadril", "meio", "ombro", "pescoco", "cabeca"].map((n) => nomes[n])
     const cau = [0, 1, 2, 3, 4, 5, 6].map((i) => nomes["cauda" + i])
-    const yaw = new Float32Array(META.bones.length).fill(-0.5)
+    const yaw = new Float32Array(META.bones.length).fill(-0.5), yv = new Float32Array(META.bones.length)
     const pos = rest.map(() => V()), Rm = rest.map(() => new T.Matrix4())
     const pes = [["fe", "ombro"], ["td", "quadril"], ["fd", "ombro"], ["te", "quadril"]].map(([n, pai], i) => {
         const a = nomes["coxa_" + n], b = nomes["canela_" + n], c = nomes["pe_" + n]
@@ -169,7 +178,7 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
 
     // leva um ponto/orientação do "espaço do corpo" para a tela
     function base(a: number, out: any) {
-        if (S.modo === "cai" || S.modo === "deita") {
+        if (S.modo !== "anda") {
             const c = Math.cos(S.rot), s = Math.sin(S.rot)
             out.tx = c; out.ty = s; out.x = S.x + (a - 0.1) * k * c; out.y = S.y + (a - 0.1) * k * s; out.h0 = -1.2
             return out
@@ -192,32 +201,33 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
 
     function pose(dt: number) {
         const vel = Math.abs(S.v) / k, and = clamp(vel / 5, 0, 1), T0 = S.t
-        const noAr = S.modo === "cai" || S.modo === "deita"
+        const noAr = S.modo !== "anda", pend = S.modo === "pendura", sal = S.modo === "salta", AG = S.agacha
         const est = Math.sin(T0 * 2.1) * 0.5 + 0.5
         // rumo: ombro puxa, quadril e cauda vêm atrás
         const seg = (i: number, alvo: number, tx: number) => (yaw[i] += (alvo - yaw[i]) * (1 - Math.exp(-tx * dt)))
         seg(nomes.ombro, S.psi, 9); seg(nomes.meio, S.psi, 7); seg(nomes.quadril, yaw[nomes.meio], 8); seg(nomes.pescoco, S.psi, 11)
-        let ant = yaw[nomes.quadril]; cau.forEach((i, n) => { seg(i, ant, 9 - n * 0.5); ant = yaw[i] })
-        const ond = (n: number) => Math.sin(S.fase * Math.PI * 2 - n * 0.75) * 0.17 * and
+        let ant = yaw[nomes.quadril]; cau.forEach((i, n) => { yv[i] += ((ant - yaw[i]) * (120 - n * 9) - yv[i] * (15 - n * 0.9)) * dt; yaw[i] += clamp(yv[i], -16, 16) * dt; ant = yaw[i] }) // a cauda tem inércia e chicoteia nas viradas
+        const ond = (n: number) => Math.sin(S.fase * Math.PI * 2 - n * 0.75) * 0.22 * and
         const trop = S.trip > 0 ? Math.sin(clamp(1 - S.trip, 0, 1) * Math.PI) : 0
-        const alt = 1.2 - 0.36 * S.sono - 0.2 * trop + (noAr ? 0 : Math.sin(S.fase * Math.PI * 4) * 0.035 * and + est * 0.025)
+        const alt = 1.2 - 0.36 * S.sono - 0.2 * trop - 0.36 * AG - (noAr ? 0 : S.hb) + (noAr ? 0 : Math.sin(S.fase * Math.PI * 4) * 0.035 * and + est * 0.025)
         const rot = (i: number, y: number, pz: number, rx: number) => { _e.set(rx, y, pz); return Rm[i].makeRotationFromEuler(_e) }
         const roll = S.rol + Math.sin(S.fase * Math.PI * 2) * 0.05 * and
-        rot(nomes.meio, yaw[nomes.meio] + ond(0), -0.16 * trop, roll); pos[nomes.meio].set(0.1, alt, 0)
-        rot(nomes.quadril, yaw[nomes.quadril] - ond(1.2), -0.1 * trop + 0.02 * est, roll)
+        const chute = pend ? Math.sin(T0 * 8.5) * (0.07 + 0.1 * (1 - S.forca)) : 0, lag = pend ? clamp(S.phid * S.dir * 0.05, -0.5, 0.5) : 0
+        rot(nomes.meio, yaw[nomes.meio] + ond(0), -0.16 * trop + (noAr ? 0 : S.pitch) + lag * 0.4, roll); pos[nomes.meio].set(0.1, alt, 0)
+        rot(nomes.quadril, yaw[nomes.quadril] - ond(1.2) + Math.sin(T0 * 27) * 0.17 * AG, -0.1 * trop + 0.02 * est + (noAr ? 0 : S.pitch) - 0.1 * AG + lag + chute + (pend ? -0.14 : sal ? 0.12 : 0), roll)
         pos[nomes.quadril].copy(rest[nomes.quadril]).sub(rest[nomes.meio]).applyMatrix4(Rm[nomes.quadril]).add(pos[nomes.meio])
-        rot(nomes.ombro, yaw[nomes.ombro] + ond(-0.8), -0.3 * trop + 0.03 * est - 0.1 * S.sono, roll)
+        rot(nomes.ombro, yaw[nomes.ombro] + ond(-0.8), -0.3 * trop + 0.03 * est - 0.1 * S.sono + (noAr ? 0 : S.pitch) + 0.1 * AG + (pend ? 0.16 : sal ? 0.1 : 0), roll)
         const liga = (f: number, p: number) => pos[f].copy(rest[f]).sub(rest[p]).applyMatrix4(Rm[p]).add(pos[p])
         liga(nomes.ombro, nomes.meio)
         // cabeça procura o cursor
-        const bal = S.tonta > 0 ? Math.sin(T0 * 9) * 0.28 * Math.min(1, S.tonta) : 0
+        const bal = (S.tonta > 0 ? Math.sin(T0 * 9) * 0.28 * Math.min(1, S.tonta) : 0) + (S.sacode > 0 ? Math.sin(T0 * 36) * 0.42 * S.sacode : 0)
         const dy = clamp(S.hy, -1.15, 1.15), dp = clamp(S.hp, -0.42, 0.36)
         rot(nomes.pescoco, yaw[nomes.pescoco] + dy * 0.36, dp * 0.35 - 0.34 * trop - 0.28 * S.sono, roll * 0.5); liga(nomes.pescoco, nomes.ombro)
         rot(nomes.cabeca, yaw[nomes.pescoco] + dy + bal, dp - 0.45 * trop - 0.2 * S.sono, bal * 0.6 + S.incl); liga(nomes.cabeca, nomes.pescoco)
         // cauda com a espiral da marca na ponta
         let pai = nomes.quadril; const anima = S.sono ? 0.25 : 1
         cau.forEach((i, n) => {
-            const sob = -(n > 2 ? (n - 2) * (0.13 + 0.05 * Math.sin(T0 * 0.9)) * (1 - and * 0.55) : 0) - (noAr ? Math.sin(T0 * 11 + n) * 0.2 : 0) - S.lev * 0.05
+            const sob = -(n > 2 ? (n - 2) * (0.13 + 0.05 * Math.sin(T0 * 0.9)) * (1 - and * 0.55) : 0) - (pend ? lag * (0.5 + n * 0.16) * -1 + Math.sin(T0 * 2.6 - n * 0.7) * 0.07 : noAr ? Math.sin(T0 * 11 + n) * 0.2 : 0) - S.lev * 0.05
             rot(i, yaw[i] + Math.sin(T0 * 1.5 - n * 0.6) * 0.07 * anima * (1 + n * 0.12) - ond(2 + n) * 1.25 + (S.sono ? n * 0.2 * S.sono : 0), sob, roll * 0.4)
             liga(i, pai); pai = i
         })
@@ -230,7 +240,12 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
             const ra = pos[f.pai].x + ax * (1 + S.sono * 0.12), rd = pos[f.pai].z + az * (1 + S.sono * 0.15)
             const ped = _b
             if (noAr) {
-                f.ok = false; const w = Math.sin(T0 * 17 + n * 1.7) * 0.3
+                f.ok = false; const w = Math.sin(T0 * 17 + n * 1.7) * 0.3, lado = f.q.z > 0 ? 1 : -1, frente = n === 0 || n === 2
+                const loc = (o: any, x: number, y: number, z: number) => ped.set(o.x + x * c + z * s, o.y + y, o.z - x * s + z * c)
+                if (frente && (pend || sal) && !(pend && S.mao === n && S.forca < 0.4)) { const tr = pend ? Math.sin(T0 * 31 + n) * 0.03 * (1 - S.forca) : 0; loc(pos[nomes.ombro], sal ? lerp(0.95, 1.3, clamp(S.el / 0.16, 0, 1)) : 1.2 + tr, sal ? -0.35 : -0.82, lado * 0.17) }
+                else if (pend) frente ? loc(pos[nomes.ombro], 0.5 + w * 1.5, -0.95 + Math.cos(T0 * 15) * 0.3, lado * 0.75) : loc(pos[nomes.quadril], -0.5 + Math.sin(T0 * 8.5 + lado * 1.57) * (0.22 + 0.3 * (1 - S.forca)), -0.92 + Math.cos(T0 * 8.5 + lado * 1.57) * 0.16, lado * 0.62)
+                else if (sal) loc(pos[nomes.quadril], lerp(0.1, -0.95, clamp(S.el / 0.14, 0, 1)), -0.72, lado * 0.55)
+                else
                 ped.set(ra + w, S.modo === "deita" && !S.costas ? 0.17 : 0.34 + Math.cos(T0 * 17 + n * 1.7) * 0.2, rd * 1.1); f.yaw = yb
             } else {
                 const abs = S.s / k + (ra - 0.1)
@@ -240,9 +255,9 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
                 if (f.t >= 1 && (er > passo || (vel < 0.4 && er > 0.2)) && (mov < 0 || mov === f.par || er > passo * 1.7)) { f.t = 0; f.s0 = f.s; f.d0 = f.d; f.y0 = f.yaw }
                 if (f.t < 1) {
                     f.t = Math.min(1, f.t + dt / clamp(0.2 - vel * 0.011, 0.09, 0.2)); const e = smooth(f.t), sob = clamp((S.v / k) * 0.13, -passo * 0.8, passo * 0.8)
-                    f.s = lerp(f.s0, abs + sob + lead, e); f.d = lerp(f.d0, rd, e); f.yaw = lerp(f.y0, yb, e); f.h = Math.sin(f.t * Math.PI) * (0.2 + and * 0.16)
+                    f.s = lerp(f.s0, abs + sob + lead, e); f.d = lerp(f.d0, rd, e); f.yaw = lerp(f.y0, yb, e); f.h = Math.sin(f.t * Math.PI) * (0.2 + and * 0.2); if (f.t >= 1) S.vhb += 0.5 + and * 1.1 // cada pisada empurra o corpo
                 } else f.h = 0
-                ped.set(f.s - S.s / k + 0.1, 0.17 + f.h, f.d)
+                ped.set(f.s - S.s / k + 0.1, 0.17 + f.h, f.d + (f.q.z > 0 ? 1 : -1) * Math.cos(yb) * f.h * 0.5)
             }
             // cinemática inversa de dois ossos
             const d = _d.copy(ped).sub(q); let L = d.length(); const mx = (f.L1 + f.L2) * 0.995; if (L > mx) { d.multiplyScalar(mx / L); L = mx; ped.copy(q).add(d) }
@@ -251,8 +266,9 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
             const j = _j.copy(q).addScaledVector(d, f.L1 * ca).addScaledVector(po, f.L1 * sa)
             const ori = (a: any, b: any, i0: any, R: any) => { _x2.copy(b).sub(a).normalize(); _z2.copy(_x2).cross(po).normalize(); _y2.copy(_z2).cross(_x2); return R.makeBasis(_x2, _y2, _z2).multiply(i0) }
             matriz(f.a, q, ori(q, j, f.i1, Rm[f.a])); matriz(f.b, j, ori(j, ped, f.i2, Rm[f.b]))
-            _e.set(0, f.yaw, -f.h * 0.9); matriz(f.c, ped, Rm[f.c].makeRotationFromEuler(_e))
+            _e.set(0, f.yaw, pend && (n === 0 || n === 2) ? -1.25 : -f.h * 0.9); matriz(f.c, ped, Rm[f.c].makeRotationFromEuler(_e))
         })
+        { const yb = yaw[nomes.ombro], x = pos[nomes.ombro].x + 1.2 * Math.cos(yb), z = pos[nomes.ombro].z - 1.2 * Math.sin(yb); S.gx = x; S.gy = pos[nomes.ombro].y - 0.82 - z * OBL } // onde as mãos seguram
         // olhos presos à cabeça
         cabeca.matrix.copy(M[nomes.cabeca]); cabeca.matrixWorldNeedsUpdate = true
         _m.copy(Rm[nomes.cabeca]).transpose(); const alvoL = _v2.copy(S.olhar).applyMatrix4(_m).normalize()
@@ -285,7 +301,18 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
         const g = 2300, alt = Math.max(1, S.y - (1.2 + PISO) * k), t = (S.vy + Math.sqrt(S.vy * S.vy + 2 * g * alt)) / g
         S.costas = Math.abs(S.rot) > 0.5 && Math.random() < 0.55
         const fim = S.costas ? (S.rot > 0 ? Math.PI : -Math.PI) : 0
-        S.w = (fim - S.rot) / Math.max(0.25, t); S.rotF = fim; S.modo = "cai"; S.trip = 0; S.v = 0
+        S.w = (fim - S.rot) / Math.max(0.25, t); S.rotF = fim; S.modo = "cai"; S.trip = 0; S.v = 0; S.quicou = false; S.agacha = 0
+    }
+    // ponto em que o corpo fica para as mãos caírem no cursor
+    const corpoEm = (gx: number, gy: number, rot: number, o: any) => { const c = Math.cos(rot), n = Math.sin(rot), a = (S.gx - 0.1) * k, h = (S.gy - 1.2) * k; o.x = gx - a * c + h * n; o.y = gy - a * n - h * c; return o }
+    function salta() {
+        P(S.s, _o); S.x = _o.x; S.y = (1.2 + PISO) * k - S.agacha * 0.3 * k; S.rot = 0; S.dir = ptr.x >= S.x ? 1 : -1; S.modo = "salta"; S.el = 0; S.v = 0; S.rotF = S.dir * Math.PI * 0.5
+        const a = corpoEm(ptr.x, ptr.y, S.rotF, {}), dy = Math.max(10, a.y - S.y); S.vy = Math.sqrt(2 * 2300 * (dy + 18)); S.tv = (S.vy - Math.sqrt(Math.max(0, S.vy * S.vy - 2 * 2300 * dy))) / 2300; S.vx = (a.x - S.x) / S.tv; S.vsq = -7; folhas(S.x, 5, 0.5)
+    }
+    function agarra() { S.modo = "pendura"; S.forca = 1; S.phi = S.rot - S.dir * Math.PI * 0.5; S.phid = clamp(S.vx / (2.6 * k), -7, 7); Object.assign(S.G, { x: ptr.x, y: ptr.y, vx: 0, vy: 0, ax: 0, ay: 0 }); const a = corpoEm(ptr.x, ptr.y, S.rot, {}); S.dxg = S.x - a.x; S.dyg = S.y - a.y; S.mao = Math.random() < 0.5 ? 0 : 2; S.vsq = 3 }
+    function larga() {
+        S.modo = "cai"; S.quicou = false; S.vx = clamp(S.G.vx * 0.5 + S.phid * Math.cos(S.phi) * 2.6 * k, -700, 700); S.vy = clamp(S.G.vy * 0.4, -300, 420); S.frio = S.t + rnd(8, 13)
+        const g = 2300, alt = Math.max(1, S.y - (1.2 + PISO) * k), t = (S.vy + Math.sqrt(S.vy * S.vy + 2 * g * alt)) / g; S.costas = alt > 2 * k && Math.random() < 0.5; S.rotF = S.costas ? Math.sign(S.rot) * Math.PI : 0; S.w = (S.rotF - S.rot) / Math.max(0.2, t)
     }
     const cair = () => (noChao() ? pular() : solta(110 + Math.random() * 90))
     const pular = () => { solta(690, S.v * 0.6); S.costas = false; S.w = 0; S.rotF = 0 }
@@ -318,28 +345,55 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
             S.psi += clamp(alvoPsi - S.psi, -7.5 * dt, 7.5 * dt)
             if (Math.abs(alvoPsi - S.psi) > 0.9) vd *= 0.12
             if (S.trip > 0) { S.trip = Math.max(0, S.trip - dt / 0.75); vd *= S.trip > 0.45 ? 0.55 : 0.15; if (S.trip === 0) S.piscar = agora }
-            S.v += (vd - S.v) * (1 - Math.exp(-7 * dt)); if (Math.abs(S.v) < 1.2) S.v = 0
+            if (S.agacha > 0.02 || S.modo !== "anda") vd = 0
+            const va = S.v, am = (Math.abs(vd) > Math.abs(S.v) ? 620 : 1150) * (k / 26); S.v += clamp((vd - S.v) * 9 * dt, -am * dt, am * dt); if (Math.abs(S.v) < 1.2 && vd === 0) S.v = 0 // acelera devagar, freia firme
+            S.pitch += (clamp(((S.v - va) / Math.max(dt, 0.001)) * S.dir * 0.00021, -0.17, 0.15) - S.pitch) * (1 - Math.exp(-9 * dt))
             S.s = clamp(S.s + S.v * dt, marg, total - marg)
             S.fase += (Math.abs(S.v) / k) * dt * 0.42
+            S.vhb += (-S.hb * 260 - S.vhb * 17) * dt; S.hb = clamp(S.hb + S.vhb * dt, -0.2, 0.25); S.sacode = Math.max(0, S.sacode - dt / 0.55)
+            // mira no cursor: agacha, rebola e pula
+            const alcanca = opt.pula !== false && cursor && ptr.mouse && !ptr.sobre && !S.dorme && agora > S.frio && noChao() && S.trip <= 0 && S.tonta <= 0 && Math.abs(ptr.x - S.cx) < 5 * k && ptr.y > 3.4 * k && ptr.y < Math.min(H * 0.72, 620) && ptr.v < 420
+            S.mira = alcanca ? S.mira + dt : Math.max(0, S.mira - dt * 2)
+            S.agacha += ((S.mira > 0.28 ? 1 : 0) - S.agacha) * (1 - Math.exp(-11 * dt))
+            if (S.mira > 0.8) { S.mira = 0; salta() }
             if (opt.clumsy > 0 && !S.dorme) {
                 const parede = S.s < lados || S.s > total - lados
                 if (Math.abs(S.v) > 90 && noChao() && Math.random() < dt * 0.05 * opt.clumsy) tropecar()
                 if (parede && S.tm > 3 && Math.random() < dt * 0.16 * opt.clumsy) { solta(); S.tm = 0 }
             }
-            P(S.s, _o); S.cx = _o.x - _o.ty * 1.5 * k; S.cy = _o.y + _o.tx * 1.5 * k
+            if (S.modo === "anda") { P(S.s, _o); S.cx = _o.x - _o.ty * 1.5 * k; S.cy = _o.y + _o.tx * 1.5 * k } else { S.cx = S.x; S.cy = S.y }
+        } else if (S.modo === "salta") {
+            S.agacha *= Math.exp(-20 * dt); S.el += dt; const alvo = corpoEm(ptr.x, ptr.y, S.rotF, {}), falta = Math.max(0.05, S.tv - S.el)
+            S.vx += clamp((alvo.x - S.x) / falta - S.vx, -5200 * dt, 5200 * dt); S.vy -= 2300 * dt; S.x += S.vx * dt; S.y += S.vy * dt; S.rot = S.rotF * smooth(clamp(S.el / (S.tv * 0.9), 0, 1))
+            const m = corpoEm(ptr.x, ptr.y, S.rot, {}), d = Math.hypot(S.x - m.x, S.y - m.y)
+            if (ptr.ativo && (d < 24 || (S.el > S.tv * 0.8 && d < 74))) agarra()
+            else if (S.el > S.tv + 0.16 || !ptr.ativo) { S.G.vx = S.vx; S.G.vy = 0; S.phi = 0; S.phid = 0; const vy = S.vy; larga(); S.vx = S.vx * 0.6; S.vy = vy; S.costas = false; S.rotF = 0; S.w = -S.rot / Math.max(0.2, (vy + Math.sqrt(vy * vy + 4600 * Math.max(1, S.y - 1.5 * k))) / 2300); S.frio = S.t + rnd(3, 6) } // errou o pulo
+            S.cx = S.x; S.cy = S.y
+        } else if (S.modo === "pendura") {
+            // o corpo é um pêndulo preso ao cursor; sacudir cansa mais rápido
+            const G = S.G, L = 2.6 * k, kx = 620, cxx = 44, ax = (ptr.x - G.x) * kx - G.vx * cxx, ay = (ptr.y - G.y) * kx - G.vy * cxx; G.vx += ax * dt; G.vy += ay * dt; G.x += G.vx * dt; G.y += G.vy * dt; G.ax = ax; G.ay = ay
+            const n = 3, h = dt / n; for (let i = 0; i < n; i++) { const a = -((2300 + clamp(ay, -1900, 6000)) / L) * Math.sin(S.phi) - (clamp(ax, -9000, 9000) / L) * Math.cos(S.phi) - S.phid * 1.15 + Math.sin(S.t * 8.5) * 2.2 * (1 - S.forca); S.phid = clamp(S.phid + a * h, -15, 15); S.phi += S.phid * h } if (Math.abs(S.phi) > 2) { S.phi = Math.sign(S.phi) * 2; S.phid *= -0.4 }
+            S.rot = S.dir * Math.PI * 0.5 + S.phi; S.dxg *= Math.exp(-16 * dt); S.dyg *= Math.exp(-16 * dt)
+            const a = corpoEm(G.x, G.y - (S.forca < 0.4 ? (0.4 - S.forca) * 0.9 * k : 0), S.rot, {}); S.x = a.x + S.dxg; S.y = a.y + S.dyg
+            S.forca -= dt * (1 / 6.5 + Math.min(0.5, Math.hypot(ax, ay) / 26000) + Math.abs(S.phid) * 0.012)
+            if (S.forca <= 0 || !ptr.ativo || S.dorme) larga()
+            if (S.y < (1.2 + PISO) * k) { larga() }
+            S.cx = S.x; S.cy = S.y
         } else {
             if (S.modo === "cai") {
                 S.vy -= 2300 * dt; S.x += S.vx * dt; S.y += S.vy * dt; S.rot += S.w * dt
-                S.x = clamp(S.x, 3 * k, W - 3 * k)
+                S.vx *= 1 - 0.25 * dt; S.x = clamp(S.x, 3 * k, W - 3 * k); if (S.x <= 3 * k || S.x >= W - 3 * k) S.vx *= -0.35
                 const chaoY = (S.costas ? 1.08 : 1.2 + PISO) * k
                 if (S.y <= chaoY && S.vy < 0) {
-                    const imp = -S.vy; S.y = chaoY; S.rot = S.rotF; S.vsq = clamp(imp / 130, 1.5, 9); S.modo = "deita"; S.tm = 0; S.w = 0
+                    const imp = -S.vy; S.y = chaoY; S.rot = S.rotF; S.vsq = clamp(imp / 130, 1.5, 9); S.w = 0; if (imp > 520) folhas(S.x, Math.round(clamp(imp / 130, 4, 12)), clamp(imp / 1100, 0.5, 1.3))
+                    if (imp > 640 && !S.quicou) { S.quicou = true; S.vy = imp * 0.27; S.vx *= 0.55 } // quica uma vez
+                    else { S.modo = "deita"; S.tm = 0 }
                     if (imp > 900) S.tonta = S.costas ? 1.9 : 1.1
                 }
             } else {
-                const fica = S.costas ? 1.25 : 0.16
+                S.x = clamp(S.x + S.vx * dt, 3 * k, W - 3 * k); S.vx *= Math.exp(-5.5 * dt); const fica = S.costas ? 1.35 : S.tonta > 0 ? 0.5 : 0.16
                 if (S.costas) { S.rot = S.rotF + Math.sin(S.t * 8) * 0.07; if (S.tm > fica) { S.costas = false; S.modo = "cai"; S.vy = 520; S.vx = 0; S.w = -S.rotF / 0.452; S.rotF = 0; S.tonta = Math.max(S.tonta, 0.7) } }
-                else if (S.tm > fica) { S.modo = "anda"; S.rot = 0; S.s = lados + curva + clamp(S.x - RC, 0, chao); S.tm = 0; S.v = 0 }
+                else if (S.tm > fica) { S.modo = "anda"; S.rot = 0; S.vx = 0; S.sacode = S.tonta > 0 ? 1 : 0; S.s = lados + curva + clamp(S.x - RC, 0, chao); S.tm = 0; S.v = 0 }
             }
             S.cx = S.x; S.cy = S.y
         }
@@ -349,7 +403,7 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
         let gx = cursor ? ptr.x - _v.x : Math.sin(S.t * 0.35) * 500 + S.dir * 160, gy = cursor ? ptr.y - _v.y : Math.sin(S.t * 0.5) * 130 + 60
         const voo = S.modo !== "anda", tx = voo ? Math.cos(S.rot) : _o.tx, ty = voo ? Math.sin(S.rot) : _o.ty
         const al = gx * tx + gy * ty, at = -gx * ty + gy * tx
-        S.olhar.set(al, at, 300).normalize()
+        S.olhar.set(al, at, 300).normalize(); if (S.modo === "pendura") S.olhar.set((S.forca < 0.4 ? -0.8 : 0.5 + Math.sin(S.t * 1.1) * 0.3) * S.dir, S.forca < 0.4 ? -0.35 : -0.62, 0.75).normalize()
         let hy = Math.atan2(-S.olhar.z, S.olhar.x) - yaw[nomes.pescoco]; while (hy > Math.PI) hy -= 2 * Math.PI; while (hy < -Math.PI) hy += 2 * Math.PI
         const hp = Math.asin(clamp(S.olhar.y, -1, 1)); const m = 1 - Math.exp(-7 * dt), dorm = 1 - S.sono
         S.hy += (clamp(hy, -1.1, 1.1) * 0.8 * dorm - S.hy) * m; S.hp += (clamp(hp, -0.5, 0.8) * 0.8 * dorm - S.hp) * m
@@ -357,10 +411,10 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
         // piscar e língua
         let lid = 0
         if (S.t > S.piscar) { const p = (S.t - S.piscar) / 0.2; lid = p < 1 ? Math.sin(p * Math.PI) : 0; if (p >= 1) S.piscar = S.t + rnd(1.6, 5) }
-        if (S.trip > 0.1) lid = Math.max(lid, 0.85); if (S.tonta > 0) lid = Math.max(lid, 0.28)
+        if (S.modo === "pendura") lid = S.forca < 0.4 ? -0.35 : lid; if (S.trip > 0.1) lid = Math.max(lid, 0.85); if (S.tonta > 0) lid = Math.max(lid, 0.28)
         S.lid += (Math.max(lid, S.sono) - S.lid) * (1 - Math.exp(-34 * dt))
         if (S.lingua > 0) S.lingua = Math.max(0, S.lingua - dt / 0.34); else if (S.t > S.tl && S.modo === "anda" && !S.dorme) { S.lingua = 1; S.tl = S.t + rnd(5, 13) }
-        pose(dt)
+        moveFolhas(dt); pose(dt)
     }
     function render() {
         const px = Math.round(S.cx), py = Math.round(S.cy)
@@ -368,7 +422,7 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
         cena.matrixWorldAutoUpdate = true; r.render(cena, cam)
     }
     const perto = (x: number, y: number) => Math.hypot(x - S.cx, y - S.cy) < 2.6 * k
-    return { S, ptr, resize, update, render, cair, pular, tropecar, perto, opt, limites: () => ({ total, lados, curva, chao, k, half, W, H }), dispose: () => { r.dispose(); corpo.geometry.dispose() } }
+    return { S, ptr, resize, update, render, cair, pular, tropecar, salta, larga, perto, opt, limites: () => ({ total, lados, curva, chao, k, half, W, H }), dispose: () => { r.dispose(); corpo.geometry.dispose() } }
 }
 
 /**
@@ -376,7 +430,7 @@ export function criarIguana(T: any, canvas: HTMLCanvasElement, bin: ArrayBuffer,
  * @framerSupportedLayoutHeight fixed
  */
 export default function IguanaViva(props: any) {
-    const { tamanho = 250, ritmo = 1, desastrada = 1, reage = true, botao = true } = props
+    const { tamanho = 290, ritmo = 1, desastrada = 1, reage = true, botao = true, pula = true } = props
     const naTela = typeof window !== "undefined" && RenderTarget.current() !== RenderTarget.canvas && RenderTarget.current() !== RenderTarget.export
     const ref = useRef<HTMLCanvasElement>(null), api = useRef<any>(null)
     const [montada, setMontada] = useState(false), [dorme, setDorme] = useState(false)
@@ -390,7 +444,7 @@ export default function IguanaViva(props: any) {
         ;(async () => {
             const [T, bin] = await Promise.all([import(/* webpackIgnore: true */ /* @vite-ignore */ THREE_URL), carregarMalha()])
             if (!vivo) return
-            const ig = criarIguana(T, cv, bin, { size: tamanho, speed: ritmo, clumsy: desastrada }); api.current = ig; (cv as any).__iguana = ig
+            const ig = criarIguana(T, cv, bin, { size: tamanho, speed: ritmo, clumsy: desastrada, pula }); api.current = ig; (cv as any).__iguana = ig
             if (!naTela) {
                 const b = cv.parentElement!.getBoundingClientRect(); ig.resize(Math.max(420, b.width), Math.max(260, b.height), 1.5); ig.S.s = ig.limites().lados + ig.limites().curva + ig.limites().chao * 0.5; ig.S.alvo = ig.S.s; ig.S.passeio = 1e9; ig.opt.clumsy = 0
                 for (let i = 0; i < 40; i++) ig.update(1 / 60); ig.render(); cv.style.opacity = "1"; return
@@ -398,18 +452,20 @@ export default function IguanaViva(props: any) {
             const med = () => ig.resize(document.documentElement.clientWidth, window.innerHeight, window.devicePixelRatio || 1)
             med(); ig.S.s = ig.limites().lados + ig.limites().curva * 0.5; ig.S.dorme = (() => { try { return localStorage.getItem("lada-iguana") === "dorme" } catch { return false } })()
             ig.S.alvo = ig.limites().lados + ig.limites().curva + ig.limites().chao * 0.36; ig.S.passeio = 6
-            const mv = (e: PointerEvent) => { ig.ptr.x = e.clientX; ig.ptr.y = window.innerHeight - e.clientY; ig.ptr.t = ig.S.t; ig.ptr.ativo = true }
+            let ux = 0, uy = 0, ut = 0
+            const mv = (e: PointerEvent) => { if (!e.isTrusted) return; const t = performance.now(), d = Math.max(8, t - ut); ig.ptr.v += ((Math.hypot(e.clientX - ux, e.clientY - uy) / d) * 1000 - ig.ptr.v) * 0.4; ux = e.clientX; uy = e.clientY; ut = t; ig.ptr.x = e.clientX; ig.ptr.y = window.innerHeight - e.clientY; ig.ptr.t = ig.S.t; ig.ptr.ativo = true; ig.ptr.mouse = e.pointerType === "mouse"; const a = e.target as HTMLElement; ig.ptr.sobre = !!(a && a.closest && a.closest("a,button,input,textarea,select,label,[role=dialog],[role=button],[data-sem-iguana]")) }
+            const sai = () => { ig.ptr.ativo = false }
             const dn = (e: PointerEvent) => { mv(e); const alvo = e.target as HTMLElement; if (!reage || (alvo.closest && alvo.closest("a,button,input,textarea,select,[role=dialog],[role=button]"))) return; if (ig.perto(e.clientX, window.innerHeight - e.clientY)) ig.cair() }
             let sy = window.scrollY; const sc = () => { const d = Math.abs(window.scrollY - sy); sy = window.scrollY; const L = ig.limites(); if (d > 170 && (ig.S.s < L.lados || ig.S.s > L.total - L.lados) && Math.random() < 0.25 * ig.opt.clumsy) ig.cair() }
             let ant = performance.now()
-            const laco = (t: number) => { raf = requestAnimationFrame(laco); const dt = (t - ant) / 1000; ant = t; ig.update(dt); ig.render() }
+            const laco = (t: number) => { raf = requestAnimationFrame(laco); const dt = (t - ant) / 1000; ant = t; if (t - ut > 60) ig.ptr.v *= 0.9; ig.update(dt); ig.render() }
             const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) { ant = performance.now(); raf = requestAnimationFrame(laco) } }
-            window.addEventListener("pointermove", mv, { passive: true }); window.addEventListener("pointerdown", dn, { passive: true }); window.addEventListener("resize", med); window.addEventListener("scroll", sc, { passive: true }); document.addEventListener("visibilitychange", vis)
+            window.addEventListener("pointermove", mv, { passive: true }); window.addEventListener("pointerdown", dn, { passive: true }); window.addEventListener("resize", med); window.addEventListener("scroll", sc, { passive: true }); document.addEventListener("visibilitychange", vis); document.documentElement.addEventListener("pointerleave", sai)
             cv.style.opacity = "1"; vis()
-            limpa = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerdown", dn); window.removeEventListener("resize", med); window.removeEventListener("scroll", sc); document.removeEventListener("visibilitychange", vis); ig.dispose() }
+            limpa = () => { document.documentElement.removeEventListener("pointerleave", sai); window.removeEventListener("pointermove", mv); window.removeEventListener("pointerdown", dn); window.removeEventListener("resize", med); window.removeEventListener("scroll", sc); document.removeEventListener("visibilitychange", vis); ig.dispose() }
         })().catch((e) => console.warn("Iguana:", e))
         return () => { vivo = false; cancelAnimationFrame(raf); limpa(); api.current = null }
-    }, [montada, tamanho, reage])
+    }, [montada, tamanho, reage, pula])
 
     const tela = <canvas ref={ref} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, opacity: 0, transition: "opacity .6s", pointerEvents: "none", willChange: "transform" }} />
     if (!naTela) return <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", ...props.style }}>{tela}</div>
@@ -431,9 +487,10 @@ export default function IguanaViva(props: any) {
 
 IguanaViva.displayName = "Iguana que anda pela tela"
 addPropertyControls(IguanaViva, {
-    tamanho: { type: ControlType.Number, title: "Tamanho", defaultValue: 250, min: 120, max: 420, step: 10, unit: "px" },
+    tamanho: { type: ControlType.Number, title: "Tamanho", defaultValue: 290, min: 120, max: 480, step: 10, unit: "px" },
     ritmo: { type: ControlType.Number, title: "Ritmo", defaultValue: 1, min: 0.3, max: 2, step: 0.1 },
     desastrada: { type: ControlType.Number, title: "Desastrada", defaultValue: 1, min: 0, max: 3, step: 0.5, description: "0 = nunca tropeça nem cai." },
     reage: { type: ControlType.Boolean, title: "Clique", defaultValue: true, enabledTitle: "Pula ou cai", disabledTitle: "Ignora" },
+    pula: { type: ControlType.Boolean, title: "Pula no cursor", defaultValue: true },
     botao: { type: ControlType.Boolean, title: "Botão dormir", defaultValue: true },
 })
