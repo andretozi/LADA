@@ -3,7 +3,7 @@
 import * as React from "react"
 import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
-const FOLHA = 760, SOBRA = 230 // a área é dividida em folhas que se sobrepõem, para nenhum canvas ficar grande demais
+const FOLHA = 760, SOBRA = 370 // a área é dividida em folhas que se sobrepõem, para nenhum canvas ficar grande demais
 const TONS: Record<string, number[][]> = { // [matiz, saturação, luz]
     mista: [[348, 52, 60], [14, 58, 60], [328, 40, 58], [38, 60, 58], [286, 30, 58], [4, 54, 56], [264, 28, 62], [22, 56, 62]],
     quente: [[12, 60, 58], [24, 62, 60], [38, 64, 58], [4, 56, 54], [350, 52, 58]],
@@ -61,7 +61,7 @@ export default function JardimVintage({ paleta = "mista", quantidade = 9, escala
     }, [estatico, n, paleta, quantidade, escala, forca, limpa])
     return (
         <div ref={ref} aria-hidden style={{ position: "relative", width: "100%", height: "100%", pointerEvents: "none", overflow: "hidden", opacity: forca, transition: "opacity 1.8s ease", ...style }}>
-            {!estatico && Array.from({ length: n }, (_, i) => <canvas key={`${n}-${i}`} style={{ position: "absolute", left: 0, width: "100%", top: i * FOLHA - SOBRA, height: FOLHA + SOBRA * 2, display: "block" }} />)}
+            {!estatico && Array.from({ length: n }, (_, i) => <canvas key={`${n}-${i}`} style={{ position: "absolute", left: 0, width: "100%", top: i * FOLHA - SOBRA, height: FOLHA + SOBRA + 60, display: "block" }} />)}
         </div>
     )
 }
