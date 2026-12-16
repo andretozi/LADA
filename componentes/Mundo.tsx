@@ -103,12 +103,14 @@ function malha(d: any) { // grade da silhueta com pesos de cada osso
 export default function Mundo({ palavra = "LADA", cor = "#F4EFE3", cenas = CENAS, vento = 1, seta = true, destino = "a-liga", style }: Props) {
     const ref = React.useRef<HTMLCanvasElement>(null), cx = React.useRef<HTMLDivElement>(null), pe = React.useRef<HTMLDivElement>(null), bt = React.useRef<HTMLButtonElement>(null)
     const alvo = RenderTarget.current(), estatico = alvo === RenderTarget.canvas || alvo === RenderTarget.export
+    const [plano, setPlano] = React.useState(false), parado = estatico || plano // plano: aparelho sem WebGL, a mata vira cor chapada com a foto na abertura
     const [tam, setTam] = React.useState({ w: 1200, h: 800 })
     const lista = cenas && cenas.length ? cenas : CENAS, chave = JSON.stringify(lista)
     React.useLayoutEffect(() => { const e = cx.current; if (!e) return; const m = () => setTam({ w: e.offsetWidth, h: e.offsetHeight }); m(); const o = new ResizeObserver(m); o.observe(e); return () => o.disconnect() }, [])
     React.useEffect(() => {
-        const cv = ref.current; if (!cv || estatico) return
-        const gl = cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" }) as WebGL2RenderingContext; if (!gl) return
+        const cv = ref.current; if (!cv || parado) return
+        const gl = cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" }) as WebGL2RenderingContext; if (!gl) { setPlano(true); return }
+        const perdeu = (e: Event) => { e.preventDefault(); setPlano(true) }; cv.addEventListener("webglcontextlost", perdeu)
         const prog = (vs: string, fs: string) => { const p = gl.createProgram()!; for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as any) { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn("Mundo:", gl.getShaderInfoLog(o)); gl.attachShader(p, o) } gl.linkProgram(p); const u: any = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i)!; u[a.name] = gl.getUniformLocation(p, a.name) } return { p, u } }
         const PF = prog(VF, FF), PQ = prog(VQ, FQ), PN = prog(VF, FN), PP = prog(VP, FP)
         const tela = gl.createVertexArray(), bt1 = gl.createBuffer(); gl.bindVertexArray(tela); gl.bindBuffer(gl.ARRAY_BUFFER, bt1); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -262,18 +264,23 @@ export default function Mundo({ palavra = "LADA", cor = "#F4EFE3", cenas = CENAS
         ;(cv as any).__mundo = { est: () => ({ q: qS, tempo, aves: aves.length, bicho: bicho && bicho.n, ativo, dpr }), bicho: (n: string, dir = 1, x?: number) => { const d = BICHOS[n]; bicho = { n, dir, x: x ?? -100, fase: 0, amp: 1, al: 0, para: 0, tp: 0 } }, para: () => { if (bicho) bicho.tp = 3 }, revoada, pal }
         return () => { morto = true; cancelAnimationFrame(raf); window.removeEventListener("resize", rz); window.removeEventListener("pointermove", mv); document.removeEventListener("visibilitychange", vis); gl.getExtension("WEBGL_lose_context")?.loseContext() }
     }, [chave, vento, palavra, cor])
+    React.useEffect(() => {
+        if (!plano || estatico) return; const c = cx.current, p = pe.current; if (!c || !p) return; c.style.transition = "background .8s"
+        const f = () => { const H = window.innerHeight, a = document.getElementById("inicio"); p.style.opacity = !a || a.getBoundingClientRect().bottom > H * 0.9 ? "1" : "0"; let cor = "#173323"; lista.forEach((q) => { const e = document.getElementById(q.secao); if (e && e.getBoundingClientRect().top < H * 0.6) cor = q.claro >= 1 ? q.luz : q.meio }); c.style.background = cor }
+        f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f)
+    }, [plano, estatico, chave])
     const mergulha = () => { const e = document.getElementById(destino); if (!e) return; const de = window.scrollY, ate = e.getBoundingClientRect().top + de, t0 = performance.now(), D = 5200; let para = false; const p = () => (para = true); window.addEventListener("wheel", p, { once: true, passive: true }); window.addEventListener("touchstart", p, { once: true, passive: true }); const f = (t: number) => { if (para) return; const k = clamp((t - t0) / D), e2 = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; window.scrollTo({ top: lerp(de, ate, e2), behavior: "instant" as any }); if (k < 1) requestAnimationFrame(f) }; requestAnimationFrame(f) }
     const g = abertura(tam.w, tam.h)
     return (
         <div ref={cx} style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", background: "#173323", ...style }}>
             <h1 style={{ position: "absolute", width: 1, height: 1, margin: -1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}>LADA, Liga Acadêmica de Direito Ambiental da PUC-SP</h1>
-            <div ref={pe} aria-hidden style={{ position: "absolute", inset: 0, transition: "opacity .5s", filter: estatico ? undefined : "brightness(.34)" }}>
+            <div ref={pe} aria-hidden style={{ position: "absolute", inset: 0, transition: "opacity .5s", filter: parado ? undefined : "brightness(.34)" }}>
                 <img src={medir(A.serra, 2560)} alt="" decoding="async" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-                {estatico && <div style={{ position: "absolute", left: 0, right: 0, top: g.linha - g.fs * 0.8185, textAlign: "center", font: `500 ${g.fs}px/1 "Cormorant Garamond", Georgia, serif`, letterSpacing: "-.015em", color: cor, whiteSpace: "nowrap" }}>{palavra}</div>}
-                {estatico && <img src={medir(A.copas, 2800)} alt="" style={{ position: "absolute", left: "50%", bottom: 0, width: g.mw, height: g.mh, marginLeft: -g.mw / 2, objectFit: "fill", maxWidth: "none" }} />}
+                {parado && <div style={{ position: "absolute", left: 0, right: 0, top: g.linha - g.fs * 0.8185, textAlign: "center", font: `500 ${g.fs}px/1 "Cormorant Garamond", Georgia, serif`, letterSpacing: "-.015em", color: cor, whiteSpace: "nowrap" }}>{palavra}</div>}
+                {parado && <img src={medir(A.copas, 2800)} alt="" style={{ position: "absolute", left: "50%", bottom: 0, width: g.mw, height: g.mh, marginLeft: -g.mw / 2, objectFit: "fill", maxWidth: "none" }} />}
             </div>
             <canvas ref={ref} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", opacity: 0, transition: "opacity .5s" }} />
-            {seta && !estatico && <button ref={bt} type="button" aria-label="Entrar na mata" onClick={mergulha} style={{ position: "absolute", left: "50%", bottom: "clamp(84px,13vh,130px)", width: 64, height: 64, marginLeft: -32, border: 0, padding: 0, background: "none", color: cor, cursor: "pointer", opacity: 0 }}>
+            {seta && !parado && <button ref={bt} type="button" aria-label="Entrar na mata" onClick={mergulha} style={{ position: "absolute", left: "50%", bottom: "clamp(84px,13vh,130px)", width: 64, height: 64, marginLeft: -32, border: 0, padding: 0, background: "none", color: cor, cursor: "pointer", opacity: 0 }}>
                 <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M32 14v34M20 37l12 12 12-12"><animateTransform attributeName="transform" type="translate" values="0 -4;0 5;0 -4" dur="2.4s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1" /></path></svg>
             </button>}
         </div>
