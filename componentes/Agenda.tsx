@@ -123,7 +123,7 @@ export default function Agenda({ events = [], titulo = "Calendário de atividade
                     </div>
                     {<ul className="lg-prox">{prox.map((o) => <li key={o.n + o.title}><button type="button" onClick={() => vai(o.n)}><span style={{ color: COR[o.kind] || COR.Outro, fontVariantNumeric: "lining-nums tabular-nums" }}>{String(o.d).padStart(2, "0")} {MES[o.m].slice(0, 3)}</span><span>{o.title}</span></button></li>)}</ul>}
                 </div>
-                <div className="lg-disco" data-sem-iguana=""><canvas ref={cv} tabIndex={0} role="img" aria-label="Disco do ano com as atividades da Liga. Use as setas para passar de uma atividade à outra, ou arraste para girar." onKeyDown={tecla} /></div>
+                <div className="lg-disco" data-sem-iguana=""><canvas ref={cv} data-aneis="" tabIndex={0} role="img" aria-label="Disco do ano com as atividades da Liga. Use as setas para passar de uma atividade à outra, ou arraste para girar." onKeyDown={tecla} /></div>
             </div>
         </div>
     )
