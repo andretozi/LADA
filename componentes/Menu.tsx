@@ -2,7 +2,8 @@
 // Inspirado no "Optic Glass Navbar" (Framer Marketplace); código próprio, com o selo da LADA.
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { addPropertyControls, ControlType, RenderTarget, useRouter } from "framer"
+import * as Framer from "framer"
+import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
@@ -38,6 +39,7 @@ function aneis(x: number, y: number, depois: () => void) {
     const sai = () => { const a = c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 380, fill: "both" }); a.onfinish = () => c.remove() }
     ult!.onfinish = () => { depois(); sai() }
 }
+const useRota: () => any = (Framer as any).useRouter || (() => null)
 // dentro do Framer a troca de página é feita pelo roteador, sem recarregar; fora dele, pelo endereço
 function vaiPara(rotas: any, caminho: string) {
     const r = rotas?.routes && Object.entries(rotas.routes).find(([, v]: any) => v?.path === caminho); if (r && rotas.navigate) rotas.navigate(r[0]); else window.location.href = caminho
@@ -60,7 +62,7 @@ export default function MenuLada({ logo, items: itens = [], cta: destaque, entra
     const cel = w < 1040
     // navegação do site inteiro: âncoras rolam com suavidade, #quero-participar abre a ficha e /entrar passa pelos anéis
     const abrir = React.useRef(onParticipar); abrir.current = onParticipar
-    const rotas = React.useRef<any>(null); rotas.current = useRouter()
+    const rotas = React.useRef<any>(null); rotas.current = useRota()
     React.useEffect(() => {
         if (estatico) return
         let raf = 0; const para = () => cancelAnimationFrame(raf)
