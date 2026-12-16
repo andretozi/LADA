@@ -9,6 +9,10 @@ const SANS = '"Jost", "Helvetica Neue", sans-serif'
 interface Item { label: string; link?: string }
 interface Props { logo?: { src?: string; alt?: string }; items: Item[]; cta?: Item; instagram?: string; claras?: string; style?: React.CSSProperties }
 const ancora = (l?: string) => (l && l.includes("#") ? l.split("#")[1] : "")
+// se o item vier sem link, o destino sai do próprio nome ("Quem Somos" → #quem-somos)
+const APELIDOS: Record<string, string> = { "producao-cientifica": "producao" }
+const doNome = (n: string) => { const k = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, "-"); return APELIDOS[k] || k }
+const comLink = (i?: Item): Item | undefined => (i ? { ...i, link: i.link || `#${doNome(i.label)}` } : i)
 
 // mapa de refração: só a borda da cápsula entorta o que está atrás, como uma lente
 function mapa(w: number, h: number, r: number, borda: number) {
@@ -32,7 +36,8 @@ function mapa(w: number, h: number, r: number, borda: number) {
  * @framerSupportedLayoutHeight fixed
  * @framerIntrinsicHeight 96
  */
-export default function MenuLada({ logo, items = [], cta, instagram, claras = "producao, faca-parte, contato", style }: Props) {
+export default function MenuLada({ logo, items: itens = [], cta: destaque, instagram, claras = "producao, faca-parte, contato", style }: Props) {
+    const items = React.useMemo(() => itens.map((i) => comLink(i)!), [itens]), cta = React.useMemo(() => comLink(destaque), [destaque])
     const estatico = RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.export
     const raiz = React.useRef<HTMLElement>(null), lista = React.useRef<HTMLDivElement>(null)
     const [w, setW] = React.useState(1200), [aberto, setAberto] = React.useState(false), [ativo, setAtivo] = React.useState(""), [sobre, setSobre] = React.useState(-1)
