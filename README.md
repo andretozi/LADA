@@ -17,7 +17,7 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
 | `JardimVintage.tsx` | Flores de aquarela do componente HoverBloom (Framer Marketplace) por onde o cursor passa, só em Faça Parte e Contato |
 | `FolhaHerbario.tsx` | O papel antigo da ficha de inscrição |
-| `Entrada.tsx` | Tela `/entrar`: a iguana da marca sobe no tronco e lambe a tela, e o formulário aparece por onde a língua passa. Ela segue o cursor e fecha os olhos na senha. É só a tela: ainda não existe login por trás |
+| `Entrada.tsx` | Tela `/entrar`: a iguana da marca caça um vagalume. Ele escreve os textos com luz, a língua se estica e vira os campos, e no fim fica presa num tronco caído até a pessoa entrar ou sair da página. Os olhos se fecham na senha. É só a tela: ainda não existe login por trás |
 | `CorNoEditor.tsx` | Cor de apoio que aparece só no editor do Framer, para o texto escuro continuar legível ao editar |
 
 `iguana.bin` é o modelo 3D, carregado pelo site ao vivo direto deste repositório (jsDelivr). Não apague. Para refazer o modelo: `ferramentas/iguana-malha.py`.
