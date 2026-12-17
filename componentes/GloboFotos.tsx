@@ -150,7 +150,7 @@ function Visor({ fotos, ini, de, sair }: { fotos: Foto[]; ini: number; de: { x: 
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight any-prefer-fixed
  */
-export default function GloboFotos({ photos = [], titulo = "Nossos encontros", dica = "Role, arraste para girar e clique em uma foto.", spin = 1, scroll = 1, style }: Props) {
+export default function GloboFotos({ photos = [], titulo = "Nossos encontros", dica = "", spin = 1, scroll = 1, style }: Props) {
     const raiz = React.useRef<HTMLDivElement>(null), palco = React.useRef<HTMLDivElement>(null), cv = React.useRef<HTMLCanvasElement>(null), g = React.useRef<any>(null), tit = React.useRef<HTMLHeadingElement>(null), leg = React.useRef<HTMLDivElement>(null), barra = React.useRef<HTMLDivElement>(null)
     const alvo = RenderTarget.current(), estatico = alvo === RenderTarget.canvas || alvo === RenderTarget.export
     const fotos = React.useMemo(() => photos.filter((f) => f.image?.src), [photos])
@@ -168,7 +168,7 @@ export default function GloboFotos({ photos = [], titulo = "Nossos encontros", d
             const E = enxame(G, pl); let q = 0, resta = 0; const prog = () => { const b = raiz.current!.getBoundingClientRect(), H = window.innerHeight, curso = b.height - pl.clientHeight; G.st.p = curso > 60 ? clamp((-b.top + H * 0.62) / (curso + H * 0.62), 0, 1) : clamp((H - b.top) / (H + b.height), 0, 1); resta = Math.max(0, curso + pl.clientHeight + b.top); q = G.st.sol < 0.001 && G.st.p < 0.9 ? 0 : G.st.sol + (curso > 60 ? clamp((-b.top - curso) / pl.clientHeight, 0, 1) : 0) }
             let ant = performance.now()
             const laco = (t: number) => { raf = requestAnimationFrame(laco); const dt = Math.min(0.05, (t - ant) / 1000); ant = t; prog(); G.quadro(dt); E.quadro(q, t / 1000, resta); if (barra.current) { const o = 1 - clamp(G.st.sol * 3.2, 0, 1); barra.current.style.opacity = String(o); barra.current.style.visibility = o < 0.02 ? "hidden" : "visible" }
-                if (tit.current) { const e = clamp(G.st.ps / 0.22, 0, 1); const f = (0.3 + 0.7 * e) * (1 - G.st.mural) * (1 - clamp((G.st.ps - 0.7) / 0.22, 0, 1)); tit.current.style.opacity = String(f); const d = (0.5 - G.st.ps) * 90, sp = tit.current.children; if (sp[0]) (sp[0] as HTMLElement).style.transform = `translate3d(${(1 - e) * 60}px,${d}px,0)`; if (sp[1]) (sp[1] as HTMLElement).style.transform = `translate3d(${(1 - e) * -60}px,${-d}px,0)` } }
+                if (tit.current) { const e = clamp(G.st.ps / 0.22, 0, 1); const f = (0.3 + 0.7 * e) * (1 - G.st.mural) * (1 - clamp((G.st.ps - 0.54) / 0.16, 0, 1)); tit.current.style.opacity = String(f); const d = (0.5 - G.st.ps) * 90, sp = tit.current.children, li = tit.current.dataset.linha === "1"; if (sp[0]) (sp[0] as HTMLElement).style.transform = `translate3d(${li ? 0 : (1 - e) * 60}px,${li ? d * 0.4 : d}px,0)`; if (sp[1]) (sp[1] as HTMLElement).style.transform = `translate3d(${li ? 0 : (1 - e) * -60}px,${li ? d * 0.4 : -d}px,0)` } }
             const io = new IntersectionObserver((e) => { const v = e[0].isIntersecting; if (v && !visivel) { visivel = true; ant = performance.now(); raf = requestAnimationFrame(laco) } else if (!v && visivel) { visivel = false; cancelAnimationFrame(raf); E.apaga() } }, { rootMargin: "80px" }); io.observe(raiz.current!)
             // arrastar, passar por cima e clicar
             let px = 0, py = 0, x0 = 0, y0 = 0, b = false, id = -1, andou = 0, ult = 0
@@ -191,22 +191,35 @@ export default function GloboFotos({ photos = [], titulo = "Nossos encontros", d
         else { const o = new IntersectionObserver((e) => { if (e[0].isIntersecting) { o.disconnect(); inicia().catch((x) => console.warn("Globo:", x)) } }, { rootMargin: "900px" }); o.observe(raiz.current!); limpa = () => o.disconnect() }
         return () => { vivo = false; cancelAnimationFrame(raf); limpa(); g.current = null }
     }, [fotos])
+    /** Mede as palavras e escolhe o maior corpo em que nenhuma delas encosta no globo. */
+    React.useEffect(() => {
+        const h = tit.current, pl = palco.current; if (!h || !pl) return; const [a, b] = Array.from(h.children) as HTMLElement[]
+        const cabe = () => {
+            const W = pl.clientWidth, H = pl.clientHeight; if (!W || !H) return; h.style.fontSize = "100px"; const wa = a.offsetWidth / 100, wb = b.offsetWidth / 100, m = clamp(W * 0.042, 20, 90), R = 2.6
+            const cel = W < 700, d = cel ? (16.4 / Math.max(0.62, (W / H) * 1.25)) * 0.82 : 11.6 * Math.max(1, (1.04 * H) / W), r = ((H / 2) * R * 1.04) / Math.sqrt(d * d - R * R) / Math.tan(Math.PI * (16 / 180)), meia = (y: number) => Math.sqrt(Math.max(0, r * r - y * y))
+            h.dataset.linha = W < H * 1.2 ? "1" : ""; if (W < H * 1.2) { const v = wb ? 0.24 : 0, topo = clamp(H * 0.12, 96, 170), f = Math.max(30, Math.min((W - 2 * m) / (wa + v + wb), H / 2 - r - topo - 14, 120)), x = (W - (wa + v + wb) * f) / 2; h.style.fontSize = f + "px"; a.style.cssText += `;left:${x}px;top:${topo}px`; b.style.cssText += `;left:${x + (wa + v) * f}px;right:auto;top:${topo}px;bottom:auto`; return }
+            const ta = clamp(H * 0.17, 104, 190), bb = clamp(H * 0.21, 190, 230); let f = Math.min(150, H * 0.17); while (f > 34 && (W / 2 - meia(Math.max(0, H / 2 - ta - f)) - m - 22 < wa * f || W / 2 - meia(Math.max(0, H / 2 - bb - f)) - m - 22 < wb * f)) f -= 1
+            h.style.fontSize = f + "px"; a.style.cssText += `;left:${m}px;top:${ta}px`; b.style.cssText += `;left:auto;right:${m}px;top:auto;bottom:${bb}px`
+        }
+        cabe(); const ro = new ResizeObserver(cabe); ro.observe(pl); (document as any).fonts?.ready.then(cabe); return () => ro.disconnect()
+    }, [titulo, estatico])
     React.useEffect(() => { if (g.current) { g.current.st.muralAlvo = mural ? 1 : 0; if (mural) g.current.st.mp = 0 } }, [mural])
     const pal = titulo.trim().split(/\s+/), mei = Math.ceil(pal.length / 2), partes = [pal.slice(0, mei).join(" "), pal.slice(mei).join(" ")]
     const tecla = (e: React.KeyboardEvent) => { const s = g.current?.st; if (!s) return; if (e.key === "ArrowLeft") { s.vx = -1.4; e.preventDefault() } if (e.key === "ArrowRight") { s.vx = 1.4; e.preventDefault() } if (e.key === "Enter") { setAberta({ i: 0, de: { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 200, h: 150 } }) } }
     return (
         <div ref={raiz} className="lada-gl" style={{ position: "relative", width: "100%", height: "100%", ...style }}>
             <div ref={palco} role="group" tabIndex={0} aria-label={`Globo com ${fotos.length} fotos dos eventos. Setas giram, Enter abre as fotos.`} onKeyDown={tecla} style={{ position: estatico ? "relative" : "sticky", top: 0, width: "100%", height: estatico ? 860 : "100vh", maxHeight: "100%", overflow: "hidden", touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" }}>
-                <h2 ref={tit} aria-label={titulo} style={{ position: "absolute", inset: 0, margin: 0, font: `500 clamp(52px,8.2vw,168px)/1 ${SERIF}`, letterSpacing: "-.015em", color: "#F4EFE3", whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 2px 40px rgba(6,14,9,.5)" }}>
+                <canvas ref={cv} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
+                {/* o título fica na frente do globo e cabe no espaço livre ao lado dele (na tela em pé, em cima) */}
+                <h2 ref={tit} aria-label={titulo} style={{ position: "absolute", inset: 0, margin: 0, font: `500 clamp(44px,5.4vw,120px)/1 ${SERIF}`, letterSpacing: "-.015em", color: "#F4EFE3", whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 2px 40px rgba(6,14,9,.5)" }}>
                     <span aria-hidden style={{ position: "absolute", left: "clamp(20px,4.2vw,90px)", top: "clamp(104px,17vh,190px)" }}>{partes[0]}</span>
                     <span aria-hidden style={{ position: "absolute", right: "clamp(20px,4.2vw,90px)", bottom: "clamp(190px,21vh,230px)" }}>{partes[1]}</span>
                 </h2>
-                <canvas ref={cv} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
                 {!fotos.length && <p style={{ position: "absolute", left: 0, right: 0, bottom: "30%", textAlign: "center", color: "#F4EFE3", font: `400 18px ${SANS}` }}>Adicione as fotos dos eventos no painel da direita.</p>}
                 <div ref={leg} aria-hidden style={{ position: "absolute", left: 0, top: 0, opacity: 0, transition: "opacity .18s", padding: "8px 14px", borderRadius: 18, background: "rgba(12,29,20,.78)", WebkitBackdropFilter: "blur(8px)", backdropFilter: "blur(8px)", color: "#F4EFE3", font: `500 15px ${SANS}`, whiteSpace: "nowrap", pointerEvents: "none" }} />
                 <div ref={barra} style={{ position: "absolute", left: 0, right: 0, bottom: 126, display: "flex", gap: "12px 16px", justifyContent: "space-between", alignItems: "center", padding: "0 clamp(20px,4.2vw,90px)", pointerEvents: "none" }}>
-                    <span style={{ font: `400 17px/1.4 ${SANS}`, color: "rgba(244,239,227,.9)", textShadow: "0 1px 12px rgba(0,0,0,.9)", maxWidth: "clamp(196px,22vw,260px)", minWidth: 0, opacity: mural ? 0 : 1, transition: "opacity .3s" }}>{dica}</span>
-                    <button type="button" aria-pressed={mural} onClick={() => setMural((m) => !m)} style={{ pointerEvents: "auto", flex: "none", font: `500 16px ${SANS}`, minHeight: 46, padding: "0 22px", borderRadius: 24, border: "1px solid rgba(244,239,227,.4)", background: "rgba(12,29,20,.55)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", color: "#F4EFE3", cursor: "pointer" }}>{mural ? "Voltar ao globo" : "Ver em mural"}</button>
+                    {dica && <span style={{ font: `400 17px/1.4 ${SANS}`, color: "rgba(244,239,227,.9)", textShadow: "0 1px 12px rgba(0,0,0,.9)", maxWidth: "clamp(196px,22vw,260px)", minWidth: 0, opacity: mural ? 0 : 1, transition: "opacity .3s" }}>{dica}</span>}
+                    <button type="button" aria-pressed={mural} onClick={() => setMural((m) => !m)} style={{ pointerEvents: "auto", flex: "none", marginLeft: "auto", font: `500 16px ${SANS}`, minHeight: 46, padding: "0 22px", borderRadius: 24, border: "1px solid rgba(244,239,227,.4)", background: "rgba(12,29,20,.55)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", color: "#F4EFE3", cursor: "pointer" }}>{mural ? "Voltar ao globo" : "Ver em mural"}</button>
                 </div>
             </div>
             {aberta && createPortal(<Visor fotos={fotos} ini={aberta.i} de={aberta.de} sair={() => setAberta(null)} />, document.body)}
@@ -229,7 +242,7 @@ addPropertyControls(GloboFotos, {
         },
     },
     titulo: { type: ControlType.String, title: "Título", defaultValue: "Nossos encontros" },
-    dica: { type: ControlType.String, title: "Dica", defaultValue: "Role, arraste para girar e clique em uma foto." },
+    dica: { type: ControlType.String, title: "Dica (opcional)", defaultValue: "" },
     spin: { type: ControlType.Number, title: "Giro", defaultValue: 1, min: 0, max: 4, step: 0.25 },
     scroll: { type: ControlType.Number, title: "Rolagem", defaultValue: 1, min: 0, max: 3, step: 0.25 },
 })
