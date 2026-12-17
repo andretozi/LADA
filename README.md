@@ -13,8 +13,9 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `Eixos.tsx` | "O que fazemos" em quatro nomes grandes. Fora da página: os ícones agora ficam nos galhos da `ArvoreLuz` |
 | `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: cada letra das frases de Quem somos vem do fundo da tela dentro de um broto que se abre em folhas e florzinhas claras, sobre um rio, uma mata e uma muda; a muda vira a árvore, com "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e os links das redes embaixo da terra. Árvores, sub-bosque, pedras e folhas da copa vêm de `arte/mata` (`mata`, `chao`, `tufos` e `folhas`) Subindo a página, tudo se desfaz |
 | `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
-| `Acervo.tsx` | A página de pesquisa da produção: busca por título, autor, tema ou palavra do resumo, filtros com quantidade, resultados por ano e o exemplar 3D da publicação escolhida, com ficha, PDF e citação em ABNT montada pelo site |
-| `RevistaCapa.tsx` | Exemplar 3D avulso da revista. Fora da página: agora a edição atual é um dos exemplares do `Acervo` |
+| `Acervo.tsx` | A página de pesquisa da produção. Cada publicação é uma folha de um galho que atravessa a página (a forma da folha diz o tipo, as mais novas ficam na ponta), sem capa para desenhar. Tem busca com sugestão de grafia e trecho encontrado, filtros escritos numa frase, ficha que abre na própria lista, referência em ABNT, lista de referências do visitante e índice remissivo montado a partir das publicações. Artes em `arte/mata` (`galho-acervo` e `folhas-acervo`) |
+| `PublicacaoCMS.tsx` | Leva cada item da coleção "Publicações" do CMS do Framer para o `Acervo`. Fica numa lista escondida da seção Produção |
+| `RevistaCapa.tsx` | Exemplar 3D avulso da revista. Fora da página: a edição atual agora é uma das folhas do `Acervo` |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural. No fim, as fotos se desfazem em vagalumes que formam os anéis do calendário. O título mede o espaço livre e nunca fica por baixo do globo |
 | `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
 | `JardimVintage.tsx` | Flores de aquarela que brotam por onde o cursor passa e somem sozinhas depois de alguns segundos (`vida`, `maximo`), só em Faça Parte e Contato |
@@ -46,3 +47,12 @@ Selo e ícones traçados em SVG a partir do manual de identidade, ladrilhos, esc
 
 Cores da LADA: Mata `#173323`, Musgo `#2C4934`, Linho `#F4EFE3`, Bordô `#5E1F22`, Ouro Velho `#BF9B5E`, Ouro escuro `#7E6030`.
 Fontes: Cormorant Garamond (títulos) e Jost (textos).
+
+## Como publicar um artigo novo
+
+1. No Framer, abra **CMS** e a coleção **Publicações**.
+2. Clique em **New item** e preencha Título, Autoria, Tipo, Tema, Ano, Resumo, Palavras-chave e o PDF (ou um link).
+3. Publique o site.
+
+A folha nova no galho, os filtros, o índice remissivo e a referência em ABNT aparecem sozinhos. Não é preciso mexer na página nem criar capa.
+Autoria: nome e sobrenome, separados por ponto e vírgula. Palavras-chave: também separadas por ponto e vírgula. Só uma publicação deve ficar marcada como edição atual.

@@ -1,20 +1,30 @@
-// Acervo da LADA: um lugar para pesquisar tudo o que a Liga publica. Busca por título, autor, tema ou palavra do resumo, com filtros
-// que mostram quantas publicações há em cada opção. Ao escolher um resultado, o exemplar sai da estante com a ficha, o PDF e a citação em ABNT.
+// Pesquisa da produção da LADA. Cada publicação é uma folha de um mesmo galho: entrou uma publicação nova, nasce uma folha, sem capa para desenhar.
+// As publicações vêm da coleção "Publicações" do CMS do Framer (componente PublicacaoCMS) ou, se ela estiver vazia, da lista deste painel.
 import * as React from "react"
-import { addPropertyControls, ControlType } from "framer"
+import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
 const SERIF = '"Cormorant Garamond", Georgia, serif'
 const SANS = '"Jost", "Helvetica Neue", sans-serif'
-const CAPAS = "https://framerusercontent.com/images/e1TA6WVPAE2vCmfR0WkJdMtw9Y0.webp" // 12 encadernações em tecido e couro, 4 por linha
+const FOLHAS = "https://framerusercontent.com/images/mLf3dTfx7yqEw8EVJBMtLJRiQJM.webp" // 8 folhas, 4 por linha, na luz desta seção
+const GALHO = "https://framerusercontent.com/images/3K895LJzgcGfBdv2PLQtKpWh8Q4.webp"
+/** Onde as folhas nascem: [x, y (fração da largura), direção em graus, é ponta]. */
+const PONTOS: number[][] = [[0.098,0.1578,57,1],[0.1398,0.0914,-89,0],[0.1523,0.0773,0,0],[0.1688,0.0637,-41,1],[0.1703,0.1441,-3,0],[0.1848,0.1551,68,0],[0.2082,0.1602,7,1],[0.2496,0.1242,9,0],[0.2629,0.1371,78,0],[0.2852,0.1434,8,1],[0.3152,0.0637,-70,0],[0.3156,0.0398,-87,1],[0.3156,0.0668,77,0],[0.3301,0.0594,91,0],[0.332,0.0566,-93,0],[0.3332,0.0609,110,1],[0.3449,0.0469,196,0],[0.3453,0.0469,193,0],[0.3473,0.0453,14,0],[0.3523,0.1395,13,0],[0.3613,0.1562,117,0],[0.3652,0.1789,90,1],[0.3691,0.0359,-24,1],[0.3844,0.1793,27,1],[0.3852,0.1863,86,0],[0.3945,0.0934,-51,1],[0.4051,0.1973,29,1],[0.4699,0.1574,112,0],[0.4844,0.1734,43,1],[0.4859,0.0719,-38,1],[0.5164,0.1199,2,0],[0.5367,0.1078,-27,1],[0.5402,0.1727,111,0],[0.552,0.1945,65,1],[0.5594,0.1969,78,0],[0.5801,0.2098,25,1],[0.6191,0.1109,-33,1],[0.6555,0.1816,76,0],[0.6766,0.1891,21,1],[0.6832,0.1316,-109,0],[0.6906,0.1133,-38,0],[0.6984,0.0918,-59,1],[0.7207,0.1773,69,1],[0.7297,0.1496,-58,1],[0.768,0.1781,-7,0],[0.7844,0.1883,61,0],[0.7875,0.1434,-106,0],[0.798,0.1289,-4,0],[0.8059,0.1977,31,1],[0.8086,0.1082,-59,1],[0.8207,0.1625,45,1],[0.8492,0.1285,-23,0],[0.8574,0.1449,-48,0],[0.8578,0.107,-63,1],[0.8746,0.141,24,0],[0.8938,0.1352,-70,0],[0.8945,0.1609,26,1],[0.9102,0.1258,16,0],[0.927,0.1195,-64,0],[0.9438,0.1105,4,0],[0.9633,0.0984,-25,1]]
 const TIPOS = ["Artigo", "Revista LADA", "Obra coletiva", "Anais de evento"]
-const PLURAL: Record<string, string> = { Artigo: "Artigos", "Revista LADA": "Revista LADA", "Obra coletiva": "Obras coletivas", "Anais de evento": "Anais de evento" }
-const PANO: Record<string, { c: number; tinta: string }> = { Artigo: { c: 5, tinta: "#24392B" }, "Obra coletiva": { c: 0, tinta: "#EAD7A6" }, "Anais de evento": { c: 1, tinta: "#F0D9AE" }, "Revista LADA": { c: 9, tinta: "#F4EFE3" } }
-interface Foto { src?: string; srcSet?: string; alt?: string }
-interface Item { title: string; authors: string; kind: string; theme: string; year: string; abstract?: string; where?: string; words?: string; current?: boolean; cover?: Foto; file?: string; link?: string; citation?: string }
-interface Props { titulo: string; apoio: string; items: Item[]; capa?: Foto; chamada: string; chamadaBotao: string; chamadaLink: string; porVez: number; style?: React.CSSProperties }
+const PLURAL: Record<string, string> = { Artigo: "artigos", "Revista LADA": "edições da revista", "Obra coletiva": "obras coletivas", "Anais de evento": "anais de evento" }
+const ESPECIE: Record<string, number> = { Artigo: 1, "Revista LADA": 4, "Obra coletiva": 0, "Anais de evento": 2 } // a forma da folha diz o tipo
+interface Item { slug?: string; title: string; authors: string; kind: string; theme: string; year: string; abstract?: string; where?: string; words?: string; current?: boolean; file?: string; link?: string; citation?: string }
+interface Props { titulo: string; apoio: string; fonte: "cms" | "painel"; items: Item[]; chamada: string; chamadaBotao: string; chamadaLink: string; porVez: number; style?: React.CSSProperties }
 
 const limpa = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const rotulo = (s: string) => limpa(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+const semente = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296 }
+const especie = (k: string) => ESPECIE[k] ?? [3, 5][Math.floor(semente(k || "") * 2)]
+const palavras = (s?: string) => (s || "").split(/\s*[;,]\s*/).filter(Boolean)
 const palheiro = (i: Item) => limpa([i.title, i.authors, i.theme, i.kind, PLURAL[i.kind], i.year, i.abstract, i.words, i.where].filter(Boolean).join(" "))
+const brota = (s: string) => (s || "").startsWith("[")
+const porNome = (a: string, b: string) => Number(brota(a)) - Number(brota(b)) || a.localeCompare(b, "pt")
+/** Quantas letras separam duas palavras, para sugerir a grafia certa. */
+function distancia(a: string, b: string) { let l = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(n[j - 1] + 1, l[j] + 1, l[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); l = n } return l[b.length] }
 /** Destaca no texto o que foi digitado, sem se importar com acento ou maiúscula. */
 function Marca({ t, termos }: { t: string; termos: string[] }) {
     if (!termos.length || !t) return <>{t}</>
@@ -43,26 +53,97 @@ function citar(i: Item): { txt: string; html: string } {
     const seguro = r.replace(/&/g, "&amp;").replace(/</g, "&lt;"); return { txt: r.replace(/[\u0001-\u0004]/g, ""), html: seguro.replace(/\u0001/g, "<strong>").replace(/\u0002/g, "</strong>").replace(/\u0003/g, "<em>").replace(/\u0004/g, "</em>") }
 }
 
-// ---------- o exemplar ----------
-const pano = (kind: string): React.CSSProperties => { const c = (PANO[kind] || PANO.Artigo).c; return { backgroundImage: `url("${CAPAS}")`, backgroundSize: "400% 300%", backgroundPosition: `${((c % 4) / 3) * 100}% ${(Math.floor(c / 4) / 2) * 100}%` } }
-function Capa({ it, capa }: { it: Item; capa?: Foto }) {
-    const f = it.cover?.src ? it.cover : it.kind === "Revista LADA" ? capa : undefined, t = it.title.length, ed = it.title.replace(/^revista lada,?\s*/i, ""), corpo = t < 34 ? 2.35 : t < 70 ? 1.9 : t < 120 ? 1.55 : 1.3
-    if (f?.src) return (
-        <div className="ac-ft"><img src={f.src} srcSet={f.srcSet} sizes="320px" alt="" />{!it.cover?.src && <><b>Revista LADA</b><div><strong>{it.theme || it.title}</strong><span>{ed ? ed[0].toUpperCase() + ed.slice(1) : it.year}</span><span>PUC-SP</span></div></>}</div>
-    )
-    return <div className="ac-pn" style={{ ...pano(it.kind), color: (PANO[it.kind] || PANO.Artigo).tinta }}><span>LADA</span><strong style={{ fontSize: corpo + "em" }}>{it.title}</strong><em>{it.authors}</em><i>{it.kind}<u>{it.year}</u></i></div>
+/** Trecho do resumo (ou a palavra-chave) em que o termo aparece, quando ele não está à vista no título, na autoria nem no tema. */
+function trecho(i: Item, termos: string[]) {
+    const visto = limpa([i.title, i.authors, i.kind, i.theme, i.year].join(" ")), falta = termos.find((t) => !visto.includes(t)); if (!falta) return ""
+    const r = i.abstract || "", k = limpa(r).indexOf(falta); if (k < 0) { const p = palavras(i.words).find((w) => limpa(w).includes(falta)); return p ? `Palavra-chave: ${p}` : "" }
+    let a = Math.max(0, k - 70), b = Math.min(r.length, k + 110); if (a) a = r.indexOf(" ", a) + 1; if (b < r.length) b = Math.max(k + falta.length, r.lastIndexOf(" ", b)); return (a ? "… " : "") + r.slice(a, b) + (b < r.length ? " …" : "")
 }
-function Exemplar({ it, capa, classe }: { it: Item; capa?: Foto; classe: string }) {
-    const gira = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(), s = e.currentTarget.style; s.setProperty("--ry", `${-16 + ((e.clientX - r.left) / r.width) * 10}deg`); s.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 7}deg`) }
+/** Copia com o negrito da ABNT preservado. Devolve false se o navegador não deixar. */
+async function copia(txt: string, html: string) {
+    try { if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([txt], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]); return true } } catch {}
+    try { await navigator.clipboard.writeText(txt); return true } catch {}
+    try { const a = document.createElement("textarea"); a.value = txt; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok } catch { return false }
+}
+
+// ---------- o galho ----------
+const SOBRA = 90 // as folhas pendentes passam um pouco da faixa do galho
+interface Folha { id: string; titulo: string; linha: string; tipo: string; ano: string; viva: boolean }
+interface No { p: number[]; id: string; e: number; g: number; tam: number; vira: number; s: number; vs: number; a: number; va: number; o: number; nasce: number; px: number; py: number; ang: number; fase: number }
+/** O galho e as folhas, desenhados num canvas só. Quem usa leitor de tela tem a lista, que traz tudo o que está aqui. */
+function Galho({ folhas, aceso, rajada, escolhe, filtraAno, anoAtual }: { folhas: Folha[]; aceso: string; rajada: number; escolhe: (id: string) => void; filtraAno: (a: string) => void; anoAtual: string }) {
+    const caixa = React.useRef<HTMLDivElement>(null), tela = React.useRef<HTMLCanvasElement>(null), vivo = React.useRef({ folhas, aceso, escolhe, sobre: "", vento: 0 }), [L, setL] = React.useState(0), [sobre, setSobre] = React.useState<{ id: string; x: number; y: number } | null>(null), acorda = React.useRef<() => void>(() => {})
+    const chave = folhas.map((f) => f.id + f.tipo + f.ano).join("|")
+    // largura da janela inteira: o galho atravessa a página de ponta a ponta
+    React.useLayoutEffect(() => { const c = caixa.current; if (!c) return; const pai = c.parentElement!, parado = RenderTarget.current() === RenderTarget.canvas, m = () => { if (parado) { setL(pai.offsetWidth); return } const l = document.documentElement.clientWidth; c.style.width = l + "px"; c.style.marginLeft = -pai.getBoundingClientRect().left + "px"; setL(l) }; m(); const o = new ResizeObserver(m); o.observe(pai); window.addEventListener("resize", m); return () => { o.disconnect(); window.removeEventListener("resize", m) } }, [])
+    const G = React.useMemo(() => { const bw = Math.min(2200, Math.max(L, L < 700 ? 900 : 1240)), ox = L - bw * (bw > L ? 0.992 : 1), cima = bw * (L < 700 ? 0.052 : 0.03), alt = Math.round(bw * 0.222 + cima + bw * (L < 700 ? 0.11 : 0.062)); return { bw, ox, oy: cima, alt } }, [L])
+    /** Distribui as folhas: as mais antigas perto do tronco, as novas na ponta. Primeiro nas pontas dos ramos, depois nos nós. */
+    const nos = React.useMemo(() => {
+        if (!L) return [] as No[]; const { bw, ox, oy } = G, cabem = PONTOS.filter((p) => { const x = ox + p[0] * bw; return p[0] > 0.11 && x > 34 && x < L - 18 }), pontas = cabem.filter((p) => p[3]), n = folhas.length
+        const ordem = folhas.map((f, i) => ({ f, i })).sort((a, b) => (a.f.ano || "").localeCompare(b.f.ano || "") || b.i - a.i).map((o) => o.f), base = n <= pontas.length ? pontas : cabem, lugar: number[][] = []
+        const ref = Math.min(bw, 1920), tam = ref * Math.max(0.052, Math.min(L < 700 ? 0.135 : 0.112, 0.112 * Math.pow(6 / Math.max(6, n), 0.3))), dentro = base.filter((p) => ox + p[0] * bw + Math.max(0.35, Math.cos((p[2] * Math.PI) / 180)) * tam < L - 8)
+        if (n && base.length) { if (n <= dentro.length) for (let i = 0; i < n; i++) lugar.push(dentro[n === 1 ? dentro.length - 1 : Math.round((0.1 + (0.9 * i) / (n - 1)) * (dentro.length - 1))]); else for (let i = 0; i < n; i++) lugar.push(base[Math.floor((i / n) * base.length)]) }
+        const faz = (p: number[], id: string, e: number, t: number, k: number, ex = 0): No => { const h = semente(id + k), a0 = p[2] + ex + (h - 0.5) * 26, r = (a0 * Math.PI) / 180; return { p, id, e, g: a0 + 20 * Math.cos(r), tam: t * (0.86 + h * 0.3), vira: h > 0.5 ? 1 : -1, s: 0, vs: 0, a: 0, va: 0, o: 0, nasce: ((ox + p[0] * bw) / L) * 1.5 + h * 0.25, px: ox + p[0] * bw, py: oy + p[1] * bw, ang: 0, fase: h * 6.28 } }
+        const usados = new Map<number[], number>(), r: No[] = []; ordem.forEach((f, k) => { const p = lugar[k], j = usados.get(p) || 0; usados.set(p, j + 1); r.push(faz(p, f.id, especie(f.tipo), tam, k, j ? (j % 2 ? 1 : -1) * 48 * Math.ceil(j / 2) : 0)) })
+        cabem.forEach((p, k) => { if (!usados.has(p) && semente("b" + k) < (n > 20 ? 0.5 : 0.8)) r.push(faz(p, "", 6 + (k % 2), ref * (p[3] ? 0.03 : 0.022), k)) }); return r
+    }, [L, G, chave])
+    const anos = React.useMemo(() => { const m = new Map<string, number[]>(); nos.forEach((n) => { const f = n.id && folhas.find((x) => x.id === n.id); if (f && f.ano) m.set(f.ano, [...(m.get(f.ano) || []), n.px]) }); let ult = -999; return [...m].map(([a, x]) => ({ a, x: x.reduce((s, v) => s + v, 0) / x.length })).sort((a, b) => b.x - a.x).filter((o) => { if (Math.abs(ult - o.x) < 92) return false; ult = o.x; return true }) }, [nos])
+    vivo.current.folhas = folhas; vivo.current.aceso = aceso; vivo.current.escolhe = escolhe
+    const nosRef = React.useRef<No[]>([]), img = React.useRef<{ g?: HTMLImageElement; f?: HTMLImageElement }>({})
+    React.useEffect(() => { const antes = new Map(nosRef.current.map((n) => [n.id || "b" + n.p[0], n])); nos.forEach((n) => { const a = antes.get(n.id || "b" + n.p[0]); if (a) { n.s = a.s; n.o = a.o; n.a = a.a; n.nasce = 0 } }); nosRef.current = nos; acorda.current() }, [nos])
+    React.useEffect(() => { acorda.current() }, [folhas, aceso])
+    React.useEffect(() => { if (rajada) { vivo.current.vento = 1; acorda.current() } }, [rajada])
+    React.useEffect(() => {
+        const c = tela.current, x = c?.getContext("2d"); if (!c || !x || !L) return; const { bw, ox, oy, alt } = G, d = Math.min(2, window.devicePixelRatio || 1); c.width = L * d; c.height = (alt + SOBRA) * d
+        const alvo = RenderTarget.current(), parado = alvo === RenderTarget.canvas || alvo === RenderTarget.export || window.matchMedia("(prefers-reduced-motion: reduce)").matches, rato = { x: -999, y: -999, vx: 0 }; let raf = 0, t = 0, ant = 0, viu = parado, ve = parado, ok = true
+        const pinta = (dt: number) => {
+            const v = vivo.current, { g, f } = img.current; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, L, alt + SOBRA); if (!g?.complete || !g.naturalWidth || !f?.complete || !f.naturalWidth) return
+            const quem = new Map(v.folhas.map((q) => [q.id, q.viva])), foco = v.sobre || v.aceso, filtrou = v.folhas.some((q) => !q.viva); v.vento *= Math.exp(-dt * 1.1)
+            const balanco = parado ? 0 : Math.sin(t * 0.55) * 0.0016 + v.vento * Math.sin(t * 5) * 0.004; x.save(); x.translate(ox, oy + bw * 0.12); x.rotate(balanco); x.translate(-ox, -(oy + bw * 0.12))
+            const uma = (n: No) => {
+                const viva = !n.id || quem.get(n.id), eu = !!n.id && n.id === foco, ts = t > n.nasce || parado ? (n.id ? (eu ? 1.3 : viva ? (filtrou ? 1.13 : 1) : 0.74) : filtrou ? 0.7 : 1) : 0, to = n.id ? (viva ? (foco && !eu ? 0.82 : 1) : 0.13) : filtrou ? 0.28 : 0.72
+                if (parado) { n.s = ts; n.o = to } else { const h = Math.min(dt, 0.033); n.vs += (90 * (ts - n.s) - 11.5 * n.vs) * h; n.s += n.vs * h; n.o += (to - n.o) * (1 - Math.exp(-dt * 5)); const brisa = (Math.sin(t * 1.15 + n.px * 0.006 + n.fase * 0.3) * 0.05 + Math.sin(t * 2.6 + n.fase) * 0.025) * (1 + v.vento * 7), mx = n.px + Math.cos(n.ang) * n.tam * 0.5, my = n.py + Math.sin(n.ang) * n.tam * 0.5, p = Math.exp(-((rato.x - mx) ** 2 + (rato.y - my) ** 2) / 9000); n.va += (46 * (brisa - n.a) - 5.2 * n.va + p * rato.vx * 0.05) * h; n.a += n.va * h }
+                n.ang = (n.g * Math.PI) / 180 + n.a; if (n.s < 0.01) return; const w = n.tam * n.s, e = n.e; x.save(); x.translate(n.px, n.py); x.rotate(n.ang + Math.PI / 2); x.scale(n.vira * (0.9 + 0.1 * Math.cos(t * 0.9 + n.fase + n.a * 6)), 1); x.globalAlpha = Math.max(0, Math.min(1, n.o)); x.drawImage(f, (e % 4) * 256, Math.floor(e / 4) * 256, 256, 256, -w / 2, -w * 0.955, w, w); x.restore()
+            }
+            const N = nosRef.current, ult = N.length - 1; for (let i = ult; i >= 0; i--) if (i % 3 === 0 && N[i].id !== foco) uma(N[i]); x.globalAlpha = 1; x.drawImage(g, ox, oy, bw, bw / 4); for (let i = ult; i >= 0; i--) if (i % 3 && N[i].id !== foco) uma(N[i]); N.forEach((n) => { if (n.id && n.id === foco) uma(n) }); x.globalAlpha = 1; x.restore()
+        }
+        const laco = (a: number) => { raf = 0; const dt = Math.min(0.05, (a - ant) / 1000 || 0.016); ant = a; if (viu) t += dt; rato.vx *= Math.exp(-dt * 8); pinta(dt); if (ve && ok) raf = requestAnimationFrame(laco) }
+        const pede = () => { if (parado) pinta(0.016); else if (!raf && ve) { ant = performance.now(); raf = requestAnimationFrame(laco) } }; acorda.current = pede
+        const carrega = (k: "g" | "f", u: string) => { if (img.current[k]?.complete) return; const i = img.current[k] || new Image(); i.onload = pede; if (!i.src) i.src = u; img.current[k] = i }; carrega("g", GALHO); carrega("f", FOLHAS); pede()
+        const io = new IntersectionObserver(([e]) => { ve = parado || e.isIntersecting; if (e.intersectionRatio > 0.3) viu = true; if (ve) pede() }, { threshold: [0, 0.31] }); io.observe(c)
+        const acha = (e: PointerEvent | MouseEvent) => { const r = c.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top; let m: No | null = null, q = 1; for (const n of nosRef.current) { if (!n.id) continue; const k = Math.hypot(X - n.px - Math.cos(n.ang) * n.tam * 0.52, Y - n.py - Math.sin(n.ang) * n.tam * 0.52) / (n.tam * 0.46); if (k < q) { q = k; m = n } } return { X, Y, m } }
+        const mexe = (e: PointerEvent) => { const { X, Y, m } = acha(e); if (rato.x > -900) rato.vx = Math.max(-60, Math.min(60, rato.vx + (X - rato.x))); rato.x = X; rato.y = Y; if (e.pointerType === "touch") return; const id = m?.id || ""; c.style.cursor = id ? "pointer" : ""; if (id !== vivo.current.sobre) { vivo.current.sobre = id; setSobre(m ? { id, x: m.px + Math.cos(m.ang) * m.tam * 0.5, y: m.py + Math.sin(m.ang) * m.tam * 0.5 } : null); pede() } }
+        const sai = () => { rato.x = -999; vivo.current.sobre = ""; setSobre(null); pede() }, clica = (e: MouseEvent) => { const { m } = acha(e); if (m) vivo.current.escolhe(m.id) }
+        c.addEventListener("pointermove", mexe); c.addEventListener("pointerleave", sai); c.addEventListener("click", clica)
+        return () => { ok = false; cancelAnimationFrame(raf); io.disconnect(); c.removeEventListener("pointermove", mexe); c.removeEventListener("pointerleave", sai); c.removeEventListener("click", clica); acorda.current = () => {} }
+    }, [L, G])
+    const s = sobre && folhas.find((f) => f.id === sobre.id)
     return (
-        <div className={"ac-ex " + classe} aria-hidden onPointerMove={gira} onPointerLeave={(e) => { e.currentTarget.style.setProperty("--ry", "-16deg"); e.currentTarget.style.setProperty("--rx", "0deg") }}>
-            <div className="ac-gi">
-                <div className="ac-so" />
-                {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="ac-fo" style={{ background: i % 2 ? "#e9e3d4" : "#fbf8f0", transform: `translate3d(${(5 - i) * 1.1}px,${(5 - i) * 0.5}px,${-12 + i * 2}px)` }} />)}
-                <div className="ac-ro"><em>{it.authors}</em><strong>{it.title}</strong><span>Liga Acadêmica de Direito Ambiental da PUC-SP</span><span>São Paulo, {it.year}</span></div>
-                <div className="ac-cp"><div className="ac-fr"><Capa it={it} capa={capa} /><div className="ac-lo" /></div><div className="ac-ve" /></div>
-            </div>
+        <div ref={caixa} className="ac-ga" style={{ height: G.alt || 420 }}>
+            <canvas ref={tela} aria-hidden style={{ width: "100%", height: G.alt + SOBRA, display: "block" }} />
+            {s && sobre && <p className="ac-eti" aria-hidden style={{ left: Math.max(16, Math.min(L - 336, sobre.x - 160)), top: sobre.y < G.alt * 0.42 ? sobre.y + G.bw * 0.05 : undefined, bottom: sobre.y < G.alt * 0.42 ? undefined : G.alt - sobre.y + G.bw * 0.05 }}><strong>{s.titulo}</strong><span>{s.linha}</span></p>}
+            {anos.length > 0 && <div className="ac-anos" role="group" aria-label="Filtrar pelo ano em que a folha nasceu">{anos.map((o) => <button key={o.a} type="button" aria-pressed={anoAtual === o.a} style={{ left: Math.max(48, Math.min(L - 48, o.x)) }} onClick={() => filtraAno(anoAtual === o.a ? "" : o.a)}>{o.a}</button>)}</div>}
         </div>
+    )
+}
+/** A folha de uma publicação na lista: a mesma espécie que está no galho. */
+const Folhinha = ({ tipo, id }: { tipo: string; id: string }) => { const e = especie(tipo), h = semente(id); return <span className="ac-fo" aria-hidden style={{ backgroundImage: `url("${FOLHAS}")`, backgroundPosition: `${((e % 4) / 3) * 100}% ${Math.floor(e / 4) * 100}%`, ["--g" as any]: `${Math.round(24 + h * 34)}deg`, ["--f" as any]: h > 0.5 ? 1 : -1 }} /> }
+
+// ---------- a frase que filtra ----------
+interface Opcao { v: string; t: string; n?: number; tipo?: string }
+/** Um trecho da frase que abre a lista de opções. Setas, Enter, Esc e a primeira letra funcionam como num seletor comum. */
+function Trecho({ nome, ops, v, muda }: { nome: string; ops: Opcao[]; v: string; muda: (v: string) => void }) {
+    const [abre, setAbre] = React.useState(false), [k, setK] = React.useState(0), [dx, setDx] = React.useState(0), raiz = React.useRef<HTMLSpanElement>(null), bot = React.useRef<HTMLButtonElement>(null), lis = React.useRef<HTMLUListElement>(null), id = React.useId(), atual = Math.max(0, ops.findIndex((o) => o.v === v))
+    const pode = (i: number) => !!ops[i] && (ops[i].n !== 0 || ops[i].v === v), vai = (i: number, d: number) => { for (let j = i; j >= 0 && j < ops.length; j += d) if (pode(j)) return setK(j) }
+    React.useLayoutEffect(() => { if (!abre) return; setK(atual); const l = lis.current!, r = l.getBoundingClientRect(), m = raiz.current!.closest(".lada-ac")!.getBoundingClientRect(); setDx(Math.min(0, m.right - (r.left - dx) - r.width)); l.focus({ preventScroll: true }); const f = (e: PointerEvent) => { if (!raiz.current?.contains(e.target as Node)) setAbre(false) }; document.addEventListener("pointerdown", f); return () => document.removeEventListener("pointerdown", f) }, [abre])
+    React.useEffect(() => { if (abre) lis.current?.children[k]?.scrollIntoView({ block: "nearest" }) }, [k, abre])
+    const fecha = (i?: number) => { if (i !== undefined && pode(i)) muda(ops[i].v); setAbre(false); bot.current?.focus({ preventScroll: true }) }
+    const tecla = (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Tab") return setAbre(false); if (e.key.length === 1 && e.key !== " ") { const i = [...ops.keys()].find((j) => pode((k + 1 + j) % ops.length) && limpa(ops[(k + 1 + j) % ops.length].t).startsWith(limpa(e.key))); if (i !== undefined) setK((k + 1 + i) % ops.length); return } const a: Record<string, () => void> = { ArrowDown: () => vai(k + 1, 1), ArrowUp: () => vai(k - 1, -1), Home: () => vai(0, 1), End: () => vai(ops.length - 1, -1), Enter: () => fecha(k), " ": () => fecha(k), Escape: () => fecha() }; if (a[e.key]) { e.preventDefault(); a[e.key]() } }
+    return (
+        <span ref={raiz} className="ac-tr">
+            <button ref={bot} type="button" aria-haspopup="listbox" aria-expanded={abre} aria-label={`${nome}: ${ops[atual]?.t}`} className={v && v !== "novas" ? "cheio" : ""} onClick={() => setAbre((a) => !a)} onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); setAbre(true) } }}>{ops[atual]?.t}</button>
+            {abre && <ul ref={lis} role="listbox" tabIndex={-1} aria-label={nome} aria-activedescendant={`${id}${k}`} onKeyDown={tecla} style={{ transform: `translateX(${dx}px)` }}>{ops.map((o, i) => <li key={o.v} id={`${id}${i}`} role="option" aria-selected={o.v === v} aria-disabled={!pode(i)} className={i === k ? "aqui" : ""} onPointerMove={() => pode(i) && setK(i)} onClick={() => pode(i) && fecha(i)}>{o.tipo && <Folhinha tipo={o.tipo} id="x" />}<span>{o.t}</span>{o.n !== undefined && <small>{o.n}</small>}</li>)}</ul>}
+        </span>
     )
 }
 
@@ -71,125 +152,130 @@ function Exemplar({ it, capa, classe }: { it: Item; capa?: Foto; classe: string 
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight auto
  */
-export default function Acervo({ titulo = "Pesquise o que a Liga publica.", apoio = "", items = [], capa, chamada = "", chamadaBotao = "", chamadaLink = "", porVez = 8, style }: Props) {
-    const raiz = React.useRef<HTMLDivElement>(null), campo = React.useRef<HTMLInputElement>(null), [W, setW] = React.useState(1300)
+export default function Acervo({ titulo = "Pesquise o que a Liga publica.", apoio = "", fonte = "cms", items = [], chamada = "", chamadaBotao = "", chamadaLink = "", porVez = 10, style }: Props) {
+    const raiz = React.useRef<HTMLDivElement>(null), campo = React.useRef<HTMLInputElement>(null), [W, setW] = React.useState(1300), amplo = W >= 900
+    const [cms, setCms] = React.useState<Item[] | null>(null), [espera, setEspera] = React.useState(fonte === "cms")
     const [q, setQ] = React.useState(""), [tipo, setTipo] = React.useState(""), [tema, setTema] = React.useState(""), [ano, setAno] = React.useState(""), [ordem, setOrdem] = React.useState("novas"), [ate, setAte] = React.useState(porVez)
-    const [escolha, setEscolha] = React.useState<number | null>(null), [saindo, setSaindo] = React.useState<number | null>(null), [copiado, setCopiado] = React.useState(false), [filtros, setFiltros] = React.useState(false)
-    const amplo = W >= 980
+    const [aberta, setAberta] = React.useState<string | null>(null), [mexeu, setMexeu] = React.useState(false), [sobre, setSobre] = React.useState(""), [aviso, setAviso] = React.useState(""), [lista, setLista] = React.useState<string[]>([]), [rajada, setRajada] = React.useState(0)
     React.useLayoutEffect(() => { const e = raiz.current; if (!e) return; const m = () => setW(e.offsetWidth || 1300); m(); const o = new ResizeObserver(m); o.observe(e); return () => o.disconnect() }, [])
-    // a tecla / leva direto para a busca quando o acervo está na tela
-    React.useEffect(() => { const f = (e: KeyboardEvent) => { const a = document.activeElement as HTMLElement | null, b = raiz.current?.getBoundingClientRect(); if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || !b || b.bottom < 0 || b.top > window.innerHeight || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || a?.isContentEditable) return; e.preventDefault(); campo.current?.focus({ preventScroll: b.top < 0 }) }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f) }, [])
-    const busca = React.useMemo(() => items.map(palheiro), [items]), termos = React.useMemo(() => limpa(q).split(/\s+/).filter(Boolean), [q])
-    const passa = (i: number, fora = "") => { const it = items[i]; return (fora === "tipo" || !tipo || it.kind === tipo) && (fora === "tema" || !tema || it.theme === tema) && (fora === "ano" || !ano || it.year === ano) && termos.every((t) => busca[i].includes(t)) }
-    const opcoes = (k: "kind" | "theme" | "year", fora: string, ord: (a: string, b: string) => number) => [...new Set(items.map((i) => i[k]).filter(Boolean))].sort(ord).map((v) => ({ v, n: items.filter((it, i) => it[k] === v && passa(i, fora)).length }))
-    const tipos = opcoes("kind", "tipo", (a, b) => TIPOS.indexOf(a) - TIPOS.indexOf(b)), temas = opcoes("theme", "tema", (a, b) => Number(a[0] === "[") - Number(b[0] === "[") || a.localeCompare(b, "pt")), anos = opcoes("year", "ano", (a, b) => b.localeCompare(a))
-    const achados = items.map((_, i) => i).filter((i) => passa(i)).sort((a, b) => { const A = items[a], B = items[b]; if (ordem === "titulo") return A.title.replace(/^\W+/, "").localeCompare(B.title.replace(/^\W+/, ""), "pt"); const d = ordem === "novas" ? (B.year || "").localeCompare(A.year || "") : (A.year || "").localeCompare(B.year || ""); return d || Number(!!B.current) - Number(!!A.current) || a - b })
-    const padrao = achados.find((i) => items[i].current) ?? achados[0] ?? null, sel = escolha !== null && achados.includes(escolha) ? escolha : amplo ? padrao : null
-    const antes = React.useRef<number | null>(sel); React.useEffect(() => { if (antes.current === sel) return; setSaindo(antes.current); antes.current = sel; setCopiado(false); const t = setTimeout(() => setSaindo(null), 620); return () => clearTimeout(t) }, [sel])
+    // recebe as publicações da coleção do CMS; se não vier nada, usa as do painel
+    React.useEffect(() => { if (fonte !== "cms") { setCms(null); setEspera(false); return } const w = window as any, r = (w.__ladaAcervo = w.__ladaAcervo || { itens: new Map(), avisa: new Set() }); let t = 0; const f = () => { if (r.itens.size) { setCms([...r.itens.values()]); setEspera(false) } else setCms(null) }; f(); r.avisa.add(f); t = window.setTimeout(() => setEspera(false), RenderTarget.current() === RenderTarget.canvas ? 0 : 1600); return () => { clearTimeout(t); r.avisa.delete(f) } }, [fonte])
+    const pubs = React.useMemo(() => { const u = new Map<string, number>(); return (cms || (espera ? [] : items)).map((i) => { const b = rotulo(i.slug || "") || rotulo(i.title) || "publicacao", n = u.get(b) || 0; u.set(b, n + 1); return { ...i, id: n ? `${b}-${n + 1}` : b } }) }, [cms, items, espera])
+    const busca = React.useMemo(() => pubs.map(palheiro), [pubs]), termos = React.useMemo(() => limpa(q).split(/\s+/).filter(Boolean), [q]), acha = (id: string) => pubs.find((p) => p.id === id)
+    const passa = (i: number, fora = "") => { const it = pubs[i]; return (fora === "tipo" || !tipo || it.kind === tipo) && (fora === "tema" || !tema || it.theme === tema) && (fora === "ano" || !ano || it.year === ano) && termos.every((t) => busca[i].includes(t)) }
+    const opcoes = (k: "kind" | "theme" | "year", fora: string, ord: (a: string, b: string) => number) => [...new Set(pubs.map((i) => i[k]).filter(Boolean))].sort(ord).map((v) => ({ v, n: pubs.filter((it, i) => it[k] === v && passa(i, fora)).length })), total = (f: string) => pubs.filter((_, i) => passa(i, f)).length
+    const ops = { tipo: [{ v: "", t: "tudo", n: total("tipo") }, ...opcoes("kind", "tipo", (a, b) => (TIPOS.indexOf(a) + 9) % 9 - ((TIPOS.indexOf(b) + 9) % 9)).map((o) => ({ ...o, t: PLURAL[o.v] || o.v.toLowerCase(), tipo: o.v }))], tema: [{ v: "", t: "qualquer tema", n: total("tema") }, ...opcoes("theme", "tema", porNome).map((o) => ({ ...o, t: o.v }))], ano: [{ v: "", t: "qualquer ano", n: total("ano") }, ...opcoes("year", "ano", (a, b) => b.localeCompare(a)).map((o) => ({ ...o, t: o.v }))], ordem: [{ v: "novas", t: "das mais novas às mais antigas" }, { v: "antigas", t: "das mais antigas às mais novas" }, { v: "titulo", t: "de A a Z" }] }
+    const achados = pubs.filter((_, i) => passa(i)).sort((a, b) => { const z = (s: string) => s.replace(/^\W+/, ""); if (ordem === "titulo") return z(a.title).localeCompare(z(b.title), "pt"); return (ordem === "novas" ? (b.year || "").localeCompare(a.year || "") : (a.year || "").localeCompare(b.year || "")) || Number(!!b.current) - Number(!!a.current) })
+    const filtrado = !!(tipo || tema || ano || termos.length), vistos = achados.slice(0, ate), padrao = !mexeu && amplo ? (achados.length === 1 ? achados[0] : !filtrado ? achados.find((i) => i.current) : undefined)?.id : undefined, sel = aberta && achados.some((i) => i.id === aberta) ? aberta : padrao || null
+    const folhas = React.useMemo(() => { const v = new Set(achados.map((i) => i.id)); return pubs.map((i) => ({ id: i.id, titulo: i.title, linha: [i.kind, i.year].filter(Boolean).join(", "), tipo: i.kind, ano: i.year, viva: v.has(i.id) })) }, [pubs, q, tipo, tema, ano])
+    // índice remissivo e sugestão de grafia saem das próprias publicações
+    const indice = React.useMemo(() => { const m = new Map<string, { v: string; busca: string; n: number }>(), poe = (v: string, b: string) => { const k = limpa(v); if (!k) return; const o = m.get(k); if (o) o.n++; else m.set(k, { v, busca: b, n: 1 }) }; pubs.forEach((i) => { const ja = new Set<string>(), um = (v: string, b = v) => { if (!ja.has(limpa(v))) { ja.add(limpa(v)); poe(v, b) } }; if (i.theme) um(i.theme); palavras(i.words).forEach((p) => um(p)); if (i.kind !== "Revista LADA") (i.authors || "").replace(/^organiza[çc][ãa]o:\s*/i, "").split(/\s*;\s*|\s+e\s+|\s*,\s*/).filter(Boolean).forEach((a) => { const r = autoria(a), [s, n] = r.split(", "); um(n ? `${s[0]}${s.slice(1).toLowerCase()}, ${n}` : a, a) }) }); const g = new Map<string, { v: string; busca: string; n: number }[]>(); [...m.values()].sort((a, b) => porNome(a.v, b.v)).forEach((o) => { const l = brota(o.v) ? "" : limpa(o.v)[0].toUpperCase(); g.set(l, [...(g.get(l) || []), o]) }); return [...g] }, [pubs])
+    const quis = React.useMemo(() => { if (achados.length || !termos.length) return ""; const voc = [...new Set(busca.join(" ").split(/[^a-z0-9]+/).filter((w) => w.length > 3))]; let mudou = false; const r = termos.map((t) => { if (busca.some((b) => b.includes(t))) return t; let m = "", d = t.length < 5 ? 2 : 3; voc.forEach((w) => { const k = distancia(t, w); if (k < d) { d = k; m = w } }); if (m) mudou = true; return m || t }); return mudou && pubs.some((_, i) => r.every((t) => busca[i].includes(t))) ? r.join(" ") : "" }, [q, busca, achados.length])
     React.useEffect(() => setAte(porVez), [q, tipo, tema, ano, porVez])
-    const ativos = [tipo, tema, ano].filter(Boolean).length, limpar = () => { setQ(""); setTipo(""); setTema(""); setAno(""); campo.current?.focus() }, vistos = achados.slice(0, ate), conta = (n: number) => (n === 1 ? "1 publicação" : n ? `${n} publicações` : "Nenhuma publicação ainda")
-    const copiar = async (it: Item) => { const c = citar(it); try { if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([c.txt], { type: "text/plain" }), "text/html": new Blob([c.html], { type: "text/html" }) })]); else await navigator.clipboard.writeText(c.txt) } catch { try { await navigator.clipboard.writeText(c.txt) } catch { return } } setCopiado(true); setTimeout(() => setCopiado(false), 2400) }
-    const anda = (e: React.KeyboardEvent) => { const bs = Array.from(raiz.current?.querySelectorAll<HTMLElement>(".ac-li") || []), k = bs.indexOf(document.activeElement as HTMLElement); if (e.key === "ArrowDown" && bs.length) { e.preventDefault(); bs[Math.min(bs.length - 1, k + 1)].focus() } else if (e.key === "ArrowUp" && k >= 0) { e.preventDefault(); k ? bs[k - 1].focus() : campo.current?.focus() } else if (e.key === "Escape" && q) { e.preventDefault(); setQ("") } }
-    const vai = (e: React.MouseEvent) => { if (chamadaLink[0] !== "#") return; const a = document.getElementById(chamadaLink.slice(1)); if (a) { e.preventDefault(); a.scrollIntoView({ behavior: "smooth" }) } }
+    // a lista de referências fica guardada neste navegador
+    React.useEffect(() => { try { const g = JSON.parse(localStorage.getItem("lada:referencias") || "[]"); if (Array.isArray(g)) setLista(g.filter((x) => typeof x === "string")) } catch {} }, [])
+    const separa = (id: string) => setLista((l) => { const n = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; try { localStorage.setItem("lada:referencias", JSON.stringify(n)) } catch {} return n })
+    const refs = lista.map(acha).filter(Boolean).map((i) => ({ id: i!.id, ...citar(i!) })).sort((a, b) => porNome(a.txt, b.txt))
+    const tAviso = React.useRef(0), diz = (k: string) => { setAviso(k); clearTimeout(tAviso.current); tAviso.current = window.setTimeout(() => setAviso(""), 2600) }, copiar = async (k: string, txt: string, html = txt) => diz((await copia(txt, html)) ? k : k + "!")
+    const suave = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior
+    const mostra = (id: string, rola = true) => { setMexeu(true); setAberta(id); const p = achados.findIndex((i) => i.id === id); if (p < 0) { setQ(""); setTipo(""); setTema(""); setAno("") } setAte((n) => Math.max(n, p < 0 ? pubs.length : p + 1)); if (rola) { const r = raiz.current; r?.classList.add("ja"); setTimeout(() => r?.classList.remove("ja"), 260); setTimeout(() => { const b = raiz.current?.querySelector<HTMLElement>(`[data-id="${id}"]`); if (!b) return; window.scrollTo({ top: window.scrollY + b.getBoundingClientRect().top - Math.min(170, window.innerHeight * 0.2), behavior: suave() }); b.focus({ preventScroll: true }) }, 60) } }
+    const ao = (b: string) => { setTipo(""); setTema(""); setAno(""); setQ(b); setAberta(null); setMexeu(false); const r = raiz.current?.querySelector(".ac-bu"); if (r) window.scrollTo({ top: window.scrollY + r.getBoundingClientRect().top - 150, behavior: suave() }) }
+    const sorteia = () => { const c = (achados.length ? achados : pubs).filter((i) => i.id !== sel); if (!c.length) return; setRajada((n) => n + 1); const id = c[Math.floor(Math.random() * c.length)].id; setSobre(id); setTimeout(() => { setSobre(""); mostra(id) }, 1100) }
+    // endereço de uma publicação: ?publicacao=titulo-do-artigo
+    const chegou = React.useRef(false); React.useEffect(() => { if (chegou.current || !pubs.length) return; let id: string | null = null; try { id = new URLSearchParams(window.location.search).get("publicacao") } catch {} chegou.current = true; if (id && acha(id)) setTimeout(() => mostra(id!), 500) }, [pubs])
+    const endereco = (id: string) => { const u = new URL(window.location.href); u.search = `?publicacao=${id}`; u.hash = ""; return u.toString() }
+    React.useEffect(() => { const f = (e: KeyboardEvent) => { const a = document.activeElement as HTMLElement | null, b = raiz.current?.getBoundingClientRect(); if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || !b || b.bottom < 0 || b.top > window.innerHeight || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || a?.isContentEditable) return; e.preventDefault(); campo.current?.focus({ preventScroll: true }); const r = campo.current?.getBoundingClientRect(); if (r && (r.top < 90 || r.bottom > window.innerHeight)) window.scrollTo({ top: window.scrollY + r.top - 170, behavior: suave() }) }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f) }, [])
+    const limpar = () => { setQ(""); setTipo(""); setTema(""); setAno(""); campo.current?.focus({ preventScroll: true }) }, conta = (n: number) => (n === 1 ? "1 publicação" : `${n} publicações`)
+    const anda = (e: React.KeyboardEvent) => { const bs = Array.from(raiz.current?.querySelectorAll<HTMLElement>(".ac-li") || []), k = bs.indexOf(document.activeElement as HTMLElement), c = document.activeElement === campo.current; if (e.key === "ArrowDown" && bs.length && (k >= 0 || c)) { e.preventDefault(); bs[Math.min(bs.length - 1, k + 1)].focus() } else if (e.key === "ArrowUp" && k >= 0) { e.preventDefault(); k ? bs[k - 1].focus() : campo.current?.focus() } else if (e.key === "Escape" && (k >= 0 || c)) { e.preventDefault(); if (k >= 0 && sel) { setMexeu(true); setAberta(null) } else if (q) setQ("") } }
+    const vai = (e: React.MouseEvent) => { if (chamadaLink[0] !== "#") return; const a = document.getElementById(chamadaLink.slice(1)); if (a) { e.preventDefault(); a.scrollIntoView({ behavior: suave() }) } }
 
-    const grupo = (nome: string, ops: { v: string; n: number }[], atual: string, muda: (v: string) => void, rotulo = (v: string) => v) => ops.length > 0 && (
-        <div className="ac-gr" role="group" aria-label={nome}><span>{nome}</span><div>{ops.map(({ v, n }) => <button key={v} type="button" className="ac-op" aria-pressed={atual === v} disabled={!n && atual !== v} onClick={() => muda(atual === v ? "" : v)}>{rotulo(v)}<small>{n}</small></button>)}</div></div>
-    )
-    const ficha = (i: number) => { const it = items[i], href = it.file || it.link, c = citar(it); return (
-        <div className="ac-fi" key={i}>
-            {it.current && <p className="ac-at">Edição atual</p>}
-            <h3>{it.title}</h3>
-            <p className="ac-au">{it.authors}</p>
-            <p className="ac-me">{[it.kind, it.theme, it.where, it.year].filter(Boolean).join(", ")}</p>
-            {it.abstract && <p className="ac-re">{it.abstract}</p>}
-            <div className="ac-ac">{href ? <a className="ac-bt" href={href} target="_blank" rel="noopener noreferrer">Ler publicação</a> : <span className="ac-se">PDF em breve</span>}</div>
-            <div className="ac-ci"><span>Como citar (ABNT)</span><p dangerouslySetInnerHTML={{ __html: c.html }} /><button type="button" onClick={() => copiar(it)}>{copiado ? "Citação copiada" : "Copiar citação"}</button></div>
+    const ficha = (it: (typeof pubs)[0]) => { const href = it.file || it.link, c = citar(it), dela = lista.includes(it.id), par = pubs.filter((p) => p.id !== it.id && p.theme && p.theme === it.theme).slice(0, 3), pal = palavras(it.words); return (
+        <div className="ac-fi">
+            <div className="ac-re">{it.abstract && <p>{it.abstract}</p>}{href ? <a className="ac-bt" href={href} target="_blank" rel="noopener noreferrer">Ler publicação</a> : <span className="ac-se">PDF em breve</span>}</div>
+            <dl><div><dt>Publicado em</dt><dd>{[it.where, it.year].filter(Boolean).join(", ")}</dd></div>{(it.theme || pal.length > 0) && <div><dt>Assuntos</dt><dd>{[it.theme, ...pal].filter(Boolean).map((p, i) => <React.Fragment key={p + i}>{i > 0 && ", "}<button type="button" onClick={() => ao(p)}>{p}</button></React.Fragment>)}</dd></div>}{par.length > 0 && <div><dt>Do mesmo tema</dt><dd>{par.map((p) => <button key={p.id} type="button" className="linha" onClick={() => mostra(p.id)}>{p.title}</button>)}</dd></div>}</dl>
+            <div className="ac-ci"><span>Referência em ABNT</span><p dangerouslySetInnerHTML={{ __html: c.html }} /><div><button type="button" onClick={() => copiar("c" + it.id, c.txt, c.html)}>{aviso === "c" + it.id ? "Referência copiada" : aviso === `c${it.id}!` ? "Selecione o texto e copie" : "Copiar referência"}</button><button type="button" aria-pressed={dela} onClick={() => separa(it.id)}>{dela ? "Tirar da sua lista" : "Guardar na sua lista"}</button><button type="button" onClick={() => copiar("l" + it.id, endereco(it.id))}>{aviso === "l" + it.id ? "Link copiado" : aviso === `l${it.id}!` ? "Não foi possível copiar" : "Copiar link"}</button></div></div>
         </div>
     ) }
     return (
         <div ref={raiz} className={"lada-ac " + (amplo ? "amplo" : W >= 600 ? "estreito medio" : "estreito")} onKeyDown={anda} style={{ width: "100%", color: "#173323", ["--w" as any]: W + "px", ...style }}>
-            <style>{CSS}</style>
-            <div className="ac-to"><h2>{titulo}</h2>{apoio && <p>{apoio}</p>}</div>
-            <form role="search" onSubmit={(e) => { e.preventDefault(); (raiz.current?.querySelector(".ac-li") as HTMLElement | null)?.focus() }}>
+            <style>{ESTILO}</style>
+            <h2>{titulo}</h2>
+            <form role="search" onSubmit={(e) => { e.preventDefault(); if (achados[0]) mostra(achados[0].id) }}>
                 <label className="ac-bu">
-                    <svg viewBox="0 0 24 24" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
-                    <span className="ac-vh">Buscar no acervo da LADA</span>
-                    <input ref={campo} type="search" enterKeyHint="search" autoComplete="off" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título, autor ou tema" />
-                    {q ? <button type="button" onClick={() => { setQ(""); campo.current?.focus() }}>Limpar</button> : amplo && <kbd aria-hidden title="Aperte / para buscar">/</kbd>}
+                    <span className="ac-vh">Buscar nas publicações da LADA</span>
+                    <input ref={campo} type="search" enterKeyHint="search" autoComplete="off" spellCheck={false} value={q} onChange={(e) => { setQ(e.target.value); setMexeu(false); setAberta(null) }} placeholder="Título, autor ou tema" />
+                    {q ? <button type="button" onClick={() => { setQ(""); campo.current?.focus() }}>Limpar</button> : amplo && <small aria-hidden>Tecle / para buscar</small>}
                 </label>
             </form>
-            {!amplo && items.length > 0 && <button type="button" className="ac-ab" aria-expanded={filtros} onClick={() => setFiltros((f) => !f)}>{filtros ? "Fechar filtros" : ativos ? `Filtros (${ativos})` : "Filtros"}</button>}
-            {(amplo || filtros) && items.length > 0 && <div className="ac-gs">{grupo("Tipo", tipos, tipo, setTipo, (v) => PLURAL[v] || v)}{grupo("Tema", temas, tema, setTema)}{grupo("Ano", anos, ano, setAno)}</div>}
-            <div className="ac-co">
-                <div className="ac-es">
-                    <div className="ac-ba"><p aria-live="polite">{achados.length || !items.length ? conta(achados.length) : "Sem resultados"}{achados.length > 0 && q.trim() && <> para “{q.trim()}”</>}</p>{ativos > 0 && achados.length > 0 && <button type="button" onClick={limpar}>{q ? "Limpar busca e filtros" : "Limpar filtros"}</button>}
-                        {achados.length > 1 && <label><span className="ac-vh">Ordenar por</span><select value={ordem} onChange={(e) => setOrdem(e.target.value)}><option value="novas">Mais recentes</option><option value="antigas">Mais antigas</option><option value="titulo">Título, de A a Z</option></select></label>}</div>
-                    <ol className="ac-ls">
-                        {vistos.map((i, k) => { const it = items[i], novo = ordem !== "titulo" && (!k || items[vistos[k - 1]].year !== it.year); return (
-                            <li key={i} className={(novo ? "novo " : "") + (ordem === "titulo" ? "solto" : "")}>
-                                {novo && <span className="ac-an">{it.year}</span>}
-                                <button type="button" className="ac-li" {...(amplo ? { "aria-pressed": sel === i } : { "aria-expanded": sel === i })} onClick={() => setEscolha(!amplo && sel === i ? null : i)}>
-                                    <span className="ac-mi" style={it.cover?.src || (it.kind === "Revista LADA" && capa?.src) ? { backgroundImage: `url("${it.cover?.src || capa?.src}")`, backgroundSize: "cover", backgroundPosition: "center" } : pano(it.kind)} aria-hidden />
-                                    <span className="ac-tx"><span className="ac-ti"><span><Marca t={[it.kind, it.theme].filter(Boolean).join(", ")} termos={termos} /></span>{it.current && <b>Edição atual</b>}</span><span className="ac-no"><Marca t={it.title} termos={termos} /></span><span className="ac-qu"><Marca t={ordem === "titulo" ? [it.authors, it.year].filter(Boolean).join(", ") : it.authors} termos={termos} /></span></span>
-                                    <svg className="ac-se2" viewBox="0 0 24 24" aria-hidden><path d={amplo ? "m9 5 7 7-7 7" : "m5 9 7 7 7-7"} /></svg>
-                                </button>
-                                {!amplo && sel === i && <div className="ac-de"><div className="ac-pa"><Exemplar it={it} capa={capa} classe="entra" /></div>{ficha(i)}</div>}
-                            </li>
-                        ) })}
-                    </ol>
-                    {achados.length > ate && <button type="button" className="ac-ma" onClick={() => setAte((n) => n + porVez)}>Mostrar mais {Math.min(porVez, achados.length - ate)}</button>}
-                    {!achados.length && <div className="ac-va"><h3>{items.length ? (q.trim() ? `Nada encontrado para “${q.trim()}”.` : "Nenhuma publicação com esses filtros.") : "As publicações da Liga vão aparecer aqui."}</h3><p>{items.length ? "Tente um termo mais curto, o sobrenome de quem escreveu ou um dos temas acima." : "Artigos, edições da revista, obras coletivas e anais, com PDF e citação."}</p>{items.length > 0 && <button type="button" className="ac-bt" onClick={limpar}>Limpar busca e filtros</button>}</div>}
-                    {chamada && <p className="ac-pe">{chamada} {chamadaBotao && <a href={chamadaLink || "#"} onClick={vai}>{chamadaBotao}</a>}</p>}
-                </div>
-                {amplo && <aside aria-label="Publicação escolhida">{sel !== null && <div className="ac-gd"><div className="ac-pa">{saindo !== null && saindo !== sel && items[saindo] && <Exemplar key={"s" + saindo} it={items[saindo]} capa={capa} classe="sai" />}<Exemplar key={sel} it={items[sel]} capa={capa} classe={saindo !== null ? "entra" : ""} /></div>{ficha(sel)}</div>}</aside>}
+            <div className="ac-fr">
+                <p className="ac-fra">Mostrando <Trecho nome="Tipo" ops={ops.tipo} v={tipo} muda={setTipo} /> sobre <Trecho nome="Tema" ops={ops.tema} v={tema} muda={setTema} />, de <Trecho nome="Ano" ops={ops.ano} v={ano} muda={setAno} />, <Trecho nome="Ordem" ops={ops.ordem} v={ordem} muda={setOrdem} />.</p>
+                <p className="ac-nu"><span aria-live="polite">{espera && !cms ? "Abrindo o acervo" : achados.length ? conta(achados.length) : pubs.length ? "Nada encontrado" : "Acervo em formação"}</span>{filtrado ? <button type="button" onClick={limpar}>Limpar tudo</button> : pubs.length > 1 && <button type="button" onClick={sorteia}>Sortear uma leitura</button>}</p>
             </div>
+            <Galho folhas={folhas} aceso={sobre || sel || ""} rajada={rajada} escolhe={mostra} filtraAno={setAno} anoAtual={ano} />
+            {apoio && <p className="ac-ap">{apoio}</p>}
+            <ol className="ac-ls">
+                {vistos.map((it, k) => { const novo = ordem !== "titulo" && (!k || vistos[k - 1].year !== it.year), ab = sel === it.id; return (
+                    <li key={it.id} className={ab ? "aberta" : ""} onPointerEnter={(e) => e.pointerType !== "touch" && setSobre(it.id)} onPointerLeave={() => setSobre((s) => (s === it.id ? "" : s))}>
+                        <h3><button type="button" className="ac-li" data-id={it.id} aria-expanded={ab} onClick={() => { setMexeu(true); setAberta(ab ? null : it.id) }}>
+                            <span className="ac-an">{novo || ordem === "titulo" ? it.year : ""}</span>
+                            <Folhinha tipo={it.kind} id={it.id} />
+                            <span className="ac-tx"><span className="ac-no"><Marca t={it.title} termos={termos} /></span><span className="ac-qu"><Marca t={it.authors} termos={termos} /></span>{termos.length > 0 && !ab && trecho(it, termos) && <span className="ac-tc"><Marca t={trecho(it, termos)} termos={termos} /></span>}</span>
+                            <span className="ac-ti"><span><Marca t={it.kind} termos={termos} />{it.current && <b>, edição atual</b>}</span><span><Marca t={it.theme} termos={termos} /></span></span>
+                        </button></h3>
+                        <div className="ac-do" ref={(e) => { e?.toggleAttribute("inert", !ab) }}><div>{ficha(it)}</div></div>
+                    </li>
+                ) })}
+                {espera && !cms && [0, 1, 2, 3].map((i) => <li key={i} className="ac-vem" aria-hidden><span /><span /></li>)}
+            </ol>
+            {achados.length > ate && <button type="button" className="ac-ma" onClick={() => setAte((n) => n + porVez)}>Mostrar mais {Math.min(porVez, achados.length - ate)}</button>}
+            {!achados.length && !espera && <div className="ac-va"><h3>{pubs.length ? (q.trim() ? `Nada encontrado para “${q.trim()}”.` : "Nenhuma publicação com essa combinação.") : "As publicações da Liga vão nascer aqui."}</h3><p>{!pubs.length ? "Artigos, edições da revista, obras coletivas e anais, com PDF e referência pronta." : quis ? <>Você quis dizer <button type="button" onClick={() => setQ(quis)}>{quis}</button>?</> : "Tente um termo mais curto, o sobrenome de quem escreveu ou um assunto do índice abaixo."}</p>{pubs.length > 0 && <button type="button" className="ac-bt" onClick={limpar}>Limpar busca e filtros</button>}</div>}
+            {pubs.length > 0 && <div className="ac-pes">
+                <section aria-labelledby="ac-ind"><h3 id="ac-ind">Índice remissivo</h3><div className="ac-in">{indice.map(([l, es]) => <div key={l || "-"}>{l && <span aria-hidden>{l}</span>}<ul>{es.map((e) => <li key={e.v}><button type="button" onClick={() => ao(e.busca)}>{e.v}</button>, {e.n}</li>)}</ul></div>)}</div></section>
+                <section aria-labelledby="ac-ref" className="ac-rf"><h3 id="ac-ref">Sua lista de referências</h3>{refs.length ? <><ul>{refs.map((r) => <li key={r.id}><p dangerouslySetInnerHTML={{ __html: r.html }} /><button type="button" onClick={() => separa(r.id)}>Tirar</button></li>)}</ul><button type="button" className="ac-bt" onClick={() => copiar("todas", refs.map((r) => r.txt).join("\n\n"), refs.map((r) => `<p>${r.html}</p>`).join(""))}>{aviso === "todas" ? "Lista copiada" : aviso === "todas!" ? "Selecione o texto e copie" : refs.length === 1 ? "Copiar referência" : `Copiar as ${refs.length} referências`}</button></> : <p>Abra uma publicação e escolha “Guardar na sua lista”. As referências se juntam aqui em ABNT e em ordem alfabética, prontas para colar no seu trabalho.</p>}</section>
+            </div>}
+            {chamada && <p className="ac-pe">{chamada} {chamadaBotao && <a href={chamadaLink || "#"} onClick={vai}>{chamadaBotao}</a>}</p>}
         </div>
     )
 }
 Acervo.displayName = "Acervo"
 
-const CSS = `
-.lada-ac *{font-variant-numeric:lining-nums!important}.lada-ac,.lada-ac *{box-sizing:border-box}.lada-ac h2,.lada-ac h3,.lada-ac p,.lada-ac ol{margin:0;padding:0}.lada-ac button,.lada-ac select,.lada-ac input{font-family:inherit;color:inherit;border-radius:0}.lada-ac button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
-.lada-ac :focus-visible{outline:2px solid #7E6030;outline-offset:4px}.ac-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.lada-ac mark{color:inherit;background:linear-gradient(rgba(196,160,84,.5),rgba(196,160,84,.5)) 0 88%/100% .42em no-repeat}
-.ac-to{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 60px;margin-bottom:clamp(26px,calc(var(--w)*.03),44px)}.ac-to h2{font:500 clamp(46px,calc(var(--w)*.068),98px)/.96 ${SERIF};letter-spacing:-.025em;text-wrap:balance;max-width:100%}.ac-to p{font:400 18px/1.5 ${SANS};max-width:340px;padding-bottom:.5em;text-wrap:pretty}
-.ac-bu{display:flex;align-items:center;gap:18px;height:84px;padding:0 30px;background:rgba(253,251,245,.86);border:1.5px solid #173323;border-radius:0 28px 0 28px;cursor:text;transition:border-radius .5s cubic-bezier(.2,.8,.2,1),box-shadow .4s,background .3s}.ac-bu:hover{background:#FDFBF5}.ac-bu:focus-within{background:#FDFBF5;border-radius:28px 0 28px 0;box-shadow:0 22px 50px -22px rgba(23,51,35,.5)}
-.ac-bu svg{flex:none;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}.lada-ac .ac-bu input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;font:500 clamp(24px,calc(var(--w)*.026),34px)/1.2 ${SERIF};letter-spacing:-.01em}.ac-bu input::placeholder{color:rgba(23,51,35,.6);opacity:1}.ac-bu input::-webkit-search-cancel-button{display:none}
-.lada-ac .ac-bu button{font:500 17px ${SANS};padding:12px 0;border-bottom:1px solid currentColor}.ac-bu kbd{font:500 18px/1 ${SANS};border:1px solid rgba(23,51,35,.4);border-radius:0 8px 0 8px;width:34px;height:34px;display:grid;place-items:center;color:rgba(23,51,35,.75)}
-.ac-gs{display:flex;flex-wrap:wrap;gap:20px 54px;margin-top:28px}.ac-gr>span{display:block;font:500 16px ${SANS};color:rgba(23,51,35,.78);margin-bottom:6px}.ac-gr>div{display:flex;flex-wrap:wrap;gap:4px 4px;margin-left:-14px}
-.lada-ac .ac-op{font:500 18px/1.2 ${SANS};padding:11px 14px;border-radius:0 13px 0 13px;transition:background .25s,color .25s,border-radius .45s cubic-bezier(.2,.8,.2,1)}.ac-op small{font:400 15px ${SANS};margin-left:7px;opacity:.72}.ac-op:hover:not(:disabled){background:rgba(23,51,35,.1)}.lada-ac .ac-op[aria-pressed=true]{background:#173323;color:#F4EFE3;border-radius:13px 0 13px 0}.ac-op:disabled{opacity:.42;cursor:default}
-.ac-co{display:grid;grid-template-columns:minmax(0,1fr);margin-top:34px}.amplo .ac-co{grid-template-columns:minmax(0,1fr) clamp(320px,29%,420px);gap:clamp(44px,calc(var(--w)*.06),88px);align-items:start}
-.ac-es{background:rgba(252,250,243,.74);border:1px solid rgba(23,51,35,.22);border-radius:0 40px 0 40px;padding:20px clamp(20px,calc(var(--w)*.026),38px) 26px}
-.ac-ba{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;min-height:50px;padding-bottom:12px;font:400 17px/1.4 ${SANS}}.ac-ba p{margin-right:auto;overflow-wrap:anywhere}.lada-ac .ac-ba button{font:500 17px ${SANS};padding:8px 0;border-bottom:1px solid currentColor}.lada-ac .ac-ba select{appearance:none;-webkit-appearance:none;font:500 17px ${SANS};padding:9px 26px 9px 2px;border:0;border-bottom:1px solid rgba(23,51,35,.5);cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23173323' stroke-width='1.6'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") right 4px center/12px no-repeat}.lada-ac select option{color:#173323;background:#FDFBF5}
-.ac-ls{list-style:none}.ac-ls li{position:relative;border-top:1px solid rgba(23,51,35,.16)}.amplo .ac-ls li{padding-left:104px}.amplo .ac-ls li:not(.novo):not(.solto){border-top-color:transparent}.amplo .ac-ls li:not(.novo):not(.solto):before{content:"";position:absolute;left:104px;right:0;top:-1px;border-top:1px solid rgba(23,51,35,.16)}.amplo .ac-ls li.solto{padding-left:0}
-.ac-an{font:500 40px/1 ${SERIF};letter-spacing:-.02em;color:#6E5126}.amplo .ac-an{position:absolute;left:0;top:29px}.estreito .ac-an{display:block;padding:22px 0 2px}
-.lada-ac .ac-li{display:grid;grid-template-columns:58px minmax(0,1fr) 22px;align-items:center;gap:22px;width:100%;padding:18px 0}.ac-mi{display:block;width:58px;height:82px;border-radius:1px 3px 3px 1px;box-shadow:inset 3px 0 3px rgba(0,0,0,.18),0 1px 3px rgba(23,51,35,.4);transition:transform .5s cubic-bezier(.2,.9,.25,1.2),box-shadow .5s;transform-origin:50% 100%}
-.ac-li:hover .ac-mi{transform:translateY(-5px)}.ac-li[aria-pressed=true] .ac-mi,.ac-li[aria-expanded=true] .ac-mi{transform:translateY(-6px) rotate(-5deg);box-shadow:inset 3px 0 3px rgba(0,0,0,.18),0 14px 18px -6px rgba(23,51,35,.5)}
-.ac-tx{display:grid;gap:3px;min-width:0}.ac-ti{font:500 16px/1.35 ${SANS};color:#5E1F22;display:flex;flex-wrap:wrap;gap:2px 14px}.ac-ti b{font-weight:500;color:#6E5126}.ac-no{font:600 clamp(23px,calc(var(--w)*.021),28px)/1.14 ${SERIF};letter-spacing:-.005em;overflow-wrap:anywhere;text-wrap:pretty;text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:1px;text-underline-offset:.16em;transition:text-decoration-color .25s}.ac-li:hover .ac-no,.ac-li[aria-pressed=true] .ac-no{text-decoration-color:currentColor}.ac-qu{font:400 17px/1.4 ${SANS};color:rgba(23,51,35,.84)}
-.ac-se2{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.6;transition:transform .4s,opacity .3s}.amplo .ac-li:hover .ac-se2,.amplo .ac-li[aria-pressed=true] .ac-se2{transform:translateX(4px);opacity:1}.estreito .ac-li[aria-expanded=true] .ac-se2{transform:rotate(180deg)}
-.lada-ac .ac-ma{font:500 18px ${SANS};display:block;margin:14px 0 4px;padding:10px 0;border-bottom:1px solid currentColor}.ac-va{border-top:1px solid rgba(23,51,35,.16);padding:44px 0 34px;display:grid;gap:12px;justify-items:start;min-height:300px;align-content:start}.ac-va h3{font:600 32px/1.15 ${SERIF};overflow-wrap:anywhere}.ac-va p{font:400 18px/1.5 ${SANS};max-width:440px;margin-bottom:12px}
-.ac-pe{border-top:1px solid rgba(23,51,35,.16);padding-top:20px!important;margin-top:4px!important;font:400 17px/1.5 ${SANS}}.ac-pe a{color:inherit;font-weight:500;text-underline-offset:.22em}
-.ac-gd{position:relative}.amplo aside{position:sticky;top:92px}
-.ac-pa{position:relative;display:grid;place-items:center;--e:clamp(10.5px,1.42vh,14px);font-size:var(--e);padding:10px 0 34px}.estreito .ac-pa{--e:11.5px;padding:6px 0 26px}.ac-ex{grid-area:1/1;width:20em;height:28.4em;position:relative;perspective:100em}
-.ac-gi{position:absolute;inset:0;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,-16deg));transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.7,.2,1)}.ac-gi>*{position:absolute;inset:0}.ac-so{inset:4% -2% -4% 4%!important;background:rgba(30,38,20,.5);filter:blur(20px);transform:translateZ(-18px)}.ac-fo{border-radius:1px 3px 3px 1px;box-shadow:0 0 1px rgba(60,50,30,.5)}
-.ac-ro{background:linear-gradient(90deg,#d9d2c0,#fbf8f0 14%);border-radius:1px 3px 3px 1px;display:flex;flex-direction:column;padding:13% 10% 9% 17%;font-family:${SERIF}}.ac-ro em{font:500 1.05em/1.25 ${SERIF}}.ac-ro strong{font:600 1.6em/1.12 ${SERIF};margin:auto 0;overflow-wrap:anywhere}.ac-ro span{font:500 .92em/1.35 ${SERIF}}
-.ac-cp{transform-origin:0 50%;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.7,.2,1)}@media(hover:hover){.ac-ex:hover .ac-cp{transform:rotateY(-104deg)}}.ac-fr,.ac-ve{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}.ac-fr{border-radius:2px 4px 4px 2px;box-shadow:0 0 1px rgba(0,0,0,.6)}.ac-ve{transform:rotateY(180deg);background:linear-gradient(270deg,#d5cebc,#f6f2e6 12%)}.ac-lo{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.3),rgba(255,255,255,.16) 2.4%,rgba(0,0,0,.14) 4.4%,transparent 8%),linear-gradient(115deg,rgba(255,255,255,.16),transparent 40%)}
-.ac-pn{position:absolute;inset:0;display:flex;flex-direction:column;padding:15% 14% 13% 16%;font-family:${SERIF}}.ac-pn span{font:600 1.25em/1 ${SERIF};letter-spacing:.02em}.ac-pn strong{font-weight:600;line-height:1.1;letter-spacing:-.01em;margin-top:1.1em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}.ac-pn em{font:500 1.12em/1.3 ${SERIF};margin-top:.9em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ac-pn i{font:500 1.05em/1.2 ${SERIF};margin-top:auto;display:flex;justify-content:space-between;gap:1em}.ac-pn u{text-decoration:none}
-.ac-ft{position:absolute;inset:0;background:#2C4934;color:#F4EFE3}.ac-ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ac-ft:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,29,20,.55),transparent 34%,transparent 52%,rgba(12,29,20,.82))}.ac-ft b{position:absolute;z-index:1;left:7.5%;top:5.5%;font:600 3.1em/.9 ${SERIF};letter-spacing:-.02em;white-space:nowrap}.ac-ft div{position:absolute;z-index:1;left:7.5%;right:7.5%;bottom:6%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5em}.ac-ft strong{flex:0 0 100%;font:600 1.8em/1.08 ${SERIF}}.ac-ft span{font:400 .95em/1.2 ${SANS}}
-.ac-ex.entra{animation:ac-e .62s cubic-bezier(.2,.75,.25,1) both}.ac-ex.sai{animation:ac-s .42s cubic-bezier(.5,0,.8,.4) both;pointer-events:none}@keyframes ac-e{from{opacity:0;transform:translateX(34%) rotateY(-62deg) scale(.9)}40%{opacity:1}}@keyframes ac-s{to{opacity:0;transform:translateX(-30%) rotateY(48deg) scale(.9)}}
-.ac-fi{animation:ac-f .5s .08s both}@keyframes ac-f{from{opacity:0;transform:translateY(10px)}}.ac-at{font:500 17px ${SANS};color:#5E1F22;margin-bottom:6px!important}.ac-fi h3{font:600 clamp(27px,calc(var(--w)*.0235),33px)/1.1 ${SERIF};letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}.ac-au{font:400 18px/1.45 ${SANS};margin-top:8px!important}.ac-me{font:400 17px/1.45 ${SANS};color:rgba(23,51,35,.82)}.ac-re{font:400 18px/1.55 ${SANS};margin-top:14px!important;text-wrap:pretty}
-.ac-ac{margin:18px 0 20px;display:flex;align-items:center;gap:22px}.lada-ac .ac-bt{display:inline-block;background:#173323;border:1px solid #173323;color:#F4EFE3;font:500 17px/1.2 ${SANS};padding:17px 30px;border-radius:0 22px 0 22px;text-decoration:none;transition:border-radius .5s cubic-bezier(.2,.8,.2,1),background .3s}.lada-ac .ac-bt:hover{background:#2C4934;border-radius:22px 0 22px 0}.ac-se{font:500 17px/1.2 ${SANS};color:rgba(23,51,35,.82);border:1px dashed rgba(23,51,35,.5);padding:16px 26px;border-radius:0 22px 0 22px}
-.ac-ci{border-top:1px solid rgba(23,51,35,.28);padding-top:14px}.ac-ci>span{font:500 16px ${SANS};color:rgba(23,51,35,.82)}.ac-ci p{font:500 19px/1.32 ${SERIF};margin:4px 0 8px!important;overflow-wrap:anywhere}.ac-ci strong{font-weight:700}.lada-ac .ac-ci button{font:500 17px ${SANS};padding:8px 0;border-bottom:1px solid currentColor}
-.lada-ac .ac-ab{font:500 18px ${SANS};margin-top:16px;padding:12px 0;border-bottom:1px solid currentColor}.estreito .ac-bu{height:70px;padding:0 18px;gap:12px}.estreito .ac-bu svg{width:24px;height:24px}.estreito .ac-gs{margin-top:16px;flex-direction:column}.estreito .ac-co{margin-top:22px}.estreito .ac-es{border-radius:0 28px 0 28px;margin:0 -6px}.estreito .ac-li{gap:16px;grid-template-columns:50px minmax(0,1fr) 20px}.estreito .ac-mi{width:50px;height:71px}.ac-de{padding:8px 0 28px}.medio .ac-de{display:grid;grid-template-columns:auto minmax(0,1fr);gap:44px;align-items:start;padding:14px 10px 34px 66px}
-@media(prefers-reduced-motion:reduce){@keyframes ac-e{from{opacity:0;transform:translateX(9%)}}@keyframes ac-s{to{opacity:0;transform:translateX(-9%)}}}`
-
-const pub = (title: string, authors: string, kind: string, theme: string, year: string, mais: Partial<Item> = {}) => ({ title, authors, kind, theme, year, abstract: "[Resumo da publicação em até cinco linhas.]", where: "", words: "", current: false, citation: "", ...mais })
+const ESTILO = `
+.lada-ac *{font-variant-numeric:lining-nums!important}.lada-ac,.lada-ac *{box-sizing:border-box}.lada-ac h2,.lada-ac h3,.lada-ac p,.lada-ac ol,.lada-ac ul,.lada-ac dl,.lada-ac dd{margin:0;padding:0;list-style:none}.lada-ac button,.lada-ac input{font:inherit;color:inherit;border-radius:0;letter-spacing:inherit}.lada-ac button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
+.lada-ac :focus-visible{outline:2px solid #6E5126;outline-offset:5px}.ac-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.lada-ac mark{color:inherit;background:linear-gradient(rgba(110,81,38,.3),rgba(110,81,38,.3)) 0 90%/100% .34em no-repeat}
+.lada-ac h2{font:500 clamp(46px,calc(var(--w)*.074),104px)/.96 ${SERIF};letter-spacing:-.028em;text-wrap:balance}
+.ac-bu{display:flex;align-items:baseline;gap:24px;margin-top:clamp(30px,calc(var(--w)*.042),58px);border-bottom:2px solid #173323;cursor:text;background:linear-gradient(#6E5126,#6E5126) 0 100%/0 2px no-repeat;transition:background-size .6s cubic-bezier(.2,.8,.2,1),border-color .6s}.ac-bu:focus-within{background-size:100% 2px;border-color:#6E5126}
+.lada-ac .ac-bu input{flex:1;min-width:0;border:0;outline:none;background:transparent;padding:.06em 0 .2em;font:500 clamp(32px,calc(var(--w)*.047),64px)/1.1 ${SERIF};letter-spacing:-.02em;caret-color:#5E1F22;appearance:none;-webkit-appearance:none}.ac-bu input::placeholder{color:rgba(23,51,35,.62);opacity:1}.ac-bu input::-webkit-search-cancel-button{display:none}.ac-bu small,.lada-ac .ac-bu button{flex:none;font:400 17px ${SANS}}.lada-ac .ac-bu button{font-weight:500;padding:12px 0;text-decoration:underline;text-underline-offset:.3em}
+.ac-fr{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:14px 60px;margin-top:24px;position:relative;z-index:3}.ac-fra{font:500 clamp(23px,calc(var(--w)*.0215),28px)/1.6 ${SERIF};max-width:100%}.ac-nu{font:400 17px/1.5 ${SANS};display:flex;flex-wrap:wrap;gap:6px 26px}.ac-nu button,.ac-ma,.ac-va p button,.ac-ci button,.ac-rf li button{font-weight:500!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em;transition:text-underline-offset .25s}.ac-nu button:hover,.ac-ma:hover,.ac-va p button:hover,.ac-ci button:hover,.ac-rf li button:hover{text-underline-offset:.14em}
+.ac-tr{position:relative;display:inline-block}.lada-ac .ac-tr>button{font-weight:600;line-height:1.24;border-bottom:1.5px solid rgba(23,51,35,.5);transition:border-color .25s,color .25s;max-width:100%}.lada-ac .ac-tr>button:after{content:"";display:inline-block;width:.36em;height:.36em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-.22em) rotate(45deg);margin:0 .1em 0 .36em;transition:transform .3s}.lada-ac .ac-tr>button[aria-expanded=true]:after{transform:translateY(0) rotate(225deg)}.lada-ac .ac-tr>button:hover,.lada-ac .ac-tr>button[aria-expanded=true]{border-color:#173323}.lada-ac .ac-tr>button.cheio{color:#5E1F22;border-color:#5E1F22}
+.lada-ac .ac-tr ul{position:absolute;z-index:9;left:0;top:calc(100% + 10px);width:max-content;min-width:290px;max-width:min(440px,var(--w));max-height:min(430px,60vh);overflow:auto;background:#173323;color:#F1EEDF;padding:10px 0;outline:none;animation:ac-desce .28s cubic-bezier(.2,.8,.2,1)}@keyframes ac-desce{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}.ac-tr li{display:flex;align-items:center;gap:12px;padding:9px 22px;font:500 23px/1.25 ${SERIF};cursor:pointer;white-space:nowrap}.ac-tr li span:not(.ac-fo){white-space:normal}.ac-tr li small{margin-left:auto;padding-left:26px;font:400 17px ${SANS};opacity:.8}.ac-tr li.aqui{background:#2F5340}.ac-tr li[aria-selected=true]{color:#E3C78F}.ac-tr li[aria-disabled=true]{opacity:.45;cursor:default}.ac-tr li .ac-fo{width:34px;height:34px;filter:brightness(1.45)}
+.ac-ga{position:relative;margin-top:calc(var(--w)*-.017)}.estreito .ac-ga{margin-top:6px}.ac-ga canvas{position:absolute;left:0;top:0;touch-action:pan-y}.ac-eti{position:absolute;width:320px;text-align:center;pointer-events:none;display:grid;gap:2px;justify-items:center;z-index:2;animation:ac-surge .25s}@keyframes ac-surge{from{opacity:0}}.ac-eti strong,.ac-eti span{background:#173323;color:#F1EEDF;padding:5px 14px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.ac-eti strong{font:600 22px/1.2 ${SERIF};text-wrap:balance;padding:9px 16px 10px}.ac-eti span{font:400 16px/1.3 ${SANS}}
+.ac-anos button{position:absolute;bottom:0;transform:translateX(-50%);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:.2em;text-decoration-thickness:1.5px;transition:text-decoration-color .25s}.ac-anos button:hover,.ac-anos button[aria-pressed=true]{text-decoration-color:currentColor}.lada-ac .ac-anos button{font:500 clamp(25px,2.1vw,36px)/1 ${SERIF};letter-spacing:-.02em;color:#5F4520;padding:10px}.lada-ac .ac-anos button[aria-pressed=true]{color:#5E1F22}
+.ac-ap{font:400 18px/1.5 ${SANS};max-width:620px;margin:26px 0 24px!important;text-wrap:pretty}.amplo .ac-ap{position:relative;z-index:1;max-width:310px;margin:-92px 0 54px!important}
+.ac-ls>li{border-top:1px solid rgba(23,51,35,.28);transition:opacity .35s}.ac-ls>li:last-child{border-bottom:1px solid rgba(23,51,35,.28)}@media(hover:hover){.ac-ls:has(>li:hover)>li:not(:hover):not(.aberta){opacity:.45}}
+.lada-ac .ac-li{display:grid;grid-template-columns:116px 84px minmax(0,1fr) 250px;align-items:center;gap:0 22px;width:100%;padding:24px 0;font:400 17px/1.4 ${SANS}}.ac-an{font:500 40px/1 ${SERIF};letter-spacing:-.02em;color:#5F4520;align-self:start;padding-top:12px}
+.ac-fo{flex:none;display:block;width:84px;height:84px;background-size:400% 200%;transform:rotate(var(--g)) scaleX(var(--f));transform-origin:50% 92%;transition:transform .7s cubic-bezier(.2,1.3,.3,1)}.ac-tr .ac-fo{transform:rotate(40deg);transform-origin:50% 50%}.ac-li:hover .ac-fo{transform:rotate(calc(var(--g) - 26deg)) scaleX(var(--f)) scale(1.1)}.amplo .aberta .ac-fo{transform:translate(-22px,112px) rotate(-14deg) scaleX(var(--f)) scale(2.3)}
+.ac-tx{display:grid;gap:5px;min-width:0}.ac-no{font:600 clamp(25px,calc(var(--w)*.0265),35px)/1.1 ${SERIF};letter-spacing:-.012em;overflow-wrap:anywhere;text-wrap:pretty}.ac-qu{font:400 18px/1.4 ${SANS}}.ac-tc{font:500 21px/1.35 ${SERIF};max-width:640px;margin-top:4px}.ac-ti{display:grid;gap:2px;font:400 17px/1.4 ${SANS}}.ac-ti b{font-weight:500;color:#5E1F22}
+.ac-do{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s cubic-bezier(.2,.8,.2,1)}.ja .ac-do{transition:none}.ac-do>div{overflow:hidden;min-height:0;opacity:0;transition:opacity .4s}.aberta .ac-do{grid-template-rows:1fr}.aberta .ac-do>div{opacity:1}
+.ac-fi{display:grid;gap:30px;padding:8px 0 44px}.amplo .ac-fi{grid-template-columns:minmax(0,1fr) 250px;gap:40px clamp(40px,calc(var(--w)*.06),84px);padding:12px 0 58px 244px}.ac-re{display:grid;gap:28px;justify-items:start;align-content:start}.ac-re p{font:500 clamp(22px,calc(var(--w)*.0195),25px)/1.42 ${SERIF};max-width:600px;text-wrap:pretty}
+.lada-ac .ac-bt{display:inline-block;background:#173323;color:#F4EFE3;font:500 18px/1.2 ${SANS};padding:17px 30px;border-radius:0 22px 0 22px;text-decoration:none;transition:border-radius .5s cubic-bezier(.2,.8,.2,1),background .3s}.lada-ac .ac-bt:hover{border-radius:22px 0 22px 0;background:#2C4934}.ac-se{font:400 17px ${SANS}}
+.ac-fi dl{display:grid;gap:16px;align-content:start}.ac-fi dt,.ac-ci>span{font:400 16px/1.4 ${SANS};color:rgba(23,51,35,.82)}.ac-fi dd{font:600 22px/1.3 ${SERIF}}.ac-fi dd button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;overflow-wrap:anywhere}.ac-fi dd button:hover{text-decoration-thickness:2px}.ac-fi dd .linha{display:block;margin-bottom:5px!important}
+.ac-ci{grid-column:1/-1;display:grid;gap:8px}.ac-ci p,.ac-rf li p{font:400 18px/1.55 ${SANS};overflow-wrap:anywhere;max-width:820px}.ac-ci>div{display:flex;flex-wrap:wrap;gap:10px 30px;margin-top:6px;font:500 17px ${SANS}}.lada-ac .ac-ci button{padding:8px 0}
+.lada-ac .ac-ma{font:500 19px ${SANS};display:block;margin-top:26px;padding:10px 0}.ac-va{border-top:1px solid rgba(23,51,35,.28);padding:40px 0 10px;display:grid;gap:14px;justify-items:start}.ac-va h3{font:600 clamp(30px,calc(var(--w)*.034),44px)/1.1 ${SERIF};letter-spacing:-.015em;overflow-wrap:anywhere}.ac-va p{font:400 19px/1.5 ${SANS};max-width:560px;margin-bottom:12px!important}
+.ac-vem{display:flex;flex-direction:column;gap:14px;padding:34px 0 34px 244px;animation:ac-pulsa 1.4s ease-in-out infinite alternate}.estreito .ac-vem{padding-left:0}.ac-vem span{height:26px;width:52%;background:rgba(23,51,35,.16)}.ac-vem span+span{height:14px;width:26%}@keyframes ac-pulsa{to{opacity:.45}}
+.ac-pes{display:grid;gap:64px;margin-top:clamp(70px,calc(var(--w)*.085),118px)}.amplo .ac-pes{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(60px,calc(var(--w)*.09),130px)}.ac-pes h3{font:600 clamp(32px,calc(var(--w)*.033),44px)/1.05 ${SERIF};letter-spacing:-.02em;margin-bottom:26px!important}
+.ac-in{columns:3 190px;column-gap:40px}.ac-in>div{break-inside:avoid;display:grid;grid-template-columns:34px minmax(0,1fr);padding-bottom:18px}.ac-in>div>span{font:500 30px/1.05 ${SERIF};color:#5F4520}.ac-in ul{grid-column:2}.ac-in li{font:400 18px/1.35 ${SANS};padding:4px 0;overflow-wrap:anywhere}.ac-in button{text-decoration:underline;text-decoration-color:transparent;text-underline-offset:.22em;transition:text-decoration-color .2s}.ac-in button:hover{text-decoration-color:currentColor}
+.ac-rf>p{font:400 18px/1.55 ${SANS};max-width:440px;text-wrap:pretty}.ac-rf ul{margin-bottom:28px!important}.ac-rf li{padding:0 0 16px;font:500 16px ${SANS}}.lada-ac .ac-rf li button{padding:6px 0}
+.ac-pe{margin-top:clamp(56px,calc(var(--w)*.06),84px)!important;font:500 clamp(23px,calc(var(--w)*.0215),28px)/1.5 ${SERIF}}.ac-pe a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}.ac-pe a:hover{text-decoration-thickness:2px}
+.estreito .ac-li{grid-template-columns:54px minmax(0,1fr);gap:0 16px;padding:20px 0;align-items:start}.estreito .ac-an{grid-column:1/-1;padding:0 0 10px;font-size:34px}.estreito .ac-an:empty{display:none}.estreito .ac-fo{width:54px;height:54px}.estreito .ac-ti{grid-column:2;display:block;margin-top:6px}.estreito .ac-ti span+span:not(:empty):before{content:", "}.estreito .ac-tr li .ac-fo{width:34px;height:34px}.estreito .ac-fra{line-height:1.7}.estreito .ac-tr{position:static}.lada-ac.estreito .ac-tr ul{left:0;right:0;top:auto;margin-top:8px;transform:none!important}
+@media(prefers-reduced-motion:reduce){.lada-ac *{animation:none!important;transition:none!important}}
+`
+const pub = (title: string, authors: string, kind: string, theme: string, year: string, mais: Partial<Item> = {}) => ({ title, authors, kind, theme, year, abstract: "[Resumo da publicação em até cinco linhas.]", words: "[Palavra-chave]", where: "", link: "", current: false, citation: "", ...mais })
 addPropertyControls(Acervo, {
+    fonte: { type: ControlType.Enum, title: "Origem", options: ["cms", "painel"], optionTitles: ["Coleção do CMS", "Lista abaixo"], defaultValue: "cms", displaySegmentedControl: true, description: "Coleção do CMS: quem administra publica em CMS, Publicações, sem mexer nesta página." },
     titulo: { type: ControlType.String, title: "Título", defaultValue: "Pesquise o que a Liga publica." },
-    apoio: { type: ControlType.String, title: "Apoio", displayTextArea: true, defaultValue: "Artigos, edições da Revista LADA, obras coletivas e anais de evento." },
-    capa: { type: ControlType.ResponsiveImage, title: "Capa da revista" },
+    apoio: { type: ControlType.String, title: "Apoio", displayTextArea: true, defaultValue: "Cada folha deste galho é uma publicação da Liga. As mais novas nascem na ponta." },
     items: {
-        type: ControlType.Array, title: "Publicações",
+        type: ControlType.Array, title: "Publicações", description: "Só aparecem se a coleção do CMS estiver vazia.",
         control: {
             type: ControlType.Object,
             controls: {
@@ -199,12 +285,11 @@ addPropertyControls(Acervo, {
                 theme: { type: ControlType.String, title: "Tema", defaultValue: "Clima" },
                 year: { type: ControlType.String, title: "Ano", defaultValue: "2027" },
                 abstract: { type: ControlType.String, title: "Resumo", displayTextArea: true, defaultValue: "[Resumo da publicação em até cinco linhas.]" },
-                words: { type: ControlType.String, title: "Palavras-chave", defaultValue: "", description: "Não aparecem, mas a busca encontra." },
+                words: { type: ControlType.String, title: "Palavras-chave", defaultValue: "", description: "Separe por ponto e vírgula. Entram no índice remissivo." },
                 where: { type: ControlType.String, title: "Volume e páginas", defaultValue: "", description: "Ex.: v. 1, n. 1, p. 10-32. Em anais, o nome do evento." },
                 file: { type: ControlType.File, title: "PDF", allowedFileTypes: ["pdf"] },
                 link: { type: ControlType.Link, title: "ou link" },
                 current: { type: ControlType.Boolean, title: "Edição atual", defaultValue: false },
-                cover: { type: ControlType.ResponsiveImage, title: "Capa própria" },
                 citation: { type: ControlType.String, title: "Citação pronta", displayTextArea: true, defaultValue: "", description: "Vazio: o site monta em ABNT." },
             },
         },
@@ -214,7 +299,7 @@ addPropertyControls(Acervo, {
             pub("[Título do artigo científico]", "[Autor(a)]", "Artigo", "Biodiversidade", "2026"), pub("[Título do resumo apresentado]", "[Autor(a)]", "Anais de evento", "Clima", "2026"),
         ],
     },
-    porVez: { type: ControlType.Number, title: "Por vez", defaultValue: 8, min: 3, max: 30, step: 1, displayStepper: true },
+    porVez: { type: ControlType.Number, title: "Por vez", defaultValue: 10, min: 3, max: 30, step: 1, displayStepper: true },
     chamada: { type: ControlType.String, title: "Chamada", defaultValue: "Quer publicar com a Liga?" },
     chamadaBotao: { type: ControlType.String, title: "Texto do link", defaultValue: "Ver chamadas abertas na agenda" },
     chamadaLink: { type: ControlType.String, title: "Destino", defaultValue: "#agenda" },
