@@ -12,8 +12,8 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `TextoLuz.tsx` | Texto formado por pontos de vagalume. Fora da página: as frases agora fazem parte da `ArvoreLuz` |
 | `Eixos.tsx` | "O que fazemos" em quatro nomes grandes. Fora da página: os ícones agora ficam nos galhos da `ArvoreLuz` |
 | `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: cada letra das frases de Quem somos vem do fundo da tela dentro de um broto que se abre em folhas e florzinhas claras, sobre um rio, uma mata e uma muda; a muda vira a árvore, com "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e os links das redes embaixo da terra. Árvores, sub-bosque, pedras e folhas da copa vêm de `arte/mata` (`mata`, `chao`, `tufos` e `folhas`) Subindo a página, tudo se desfaz |
-| `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
-| `Acervo.tsx` | A página de pesquisa da produção. Cada publicação é uma folha de um galho que atravessa a página (a forma da folha diz o tipo, as mais novas ficam na ponta), sem capa para desenhar. Tem busca com sugestão de grafia e trecho encontrado, filtros escritos numa frase, ficha que abre na própria lista, referência em ABNT, lista de referências do visitante e índice remissivo montado a partir das publicações. Artes em `arte/mata` (`galho-acervo` e `folhas-acervo`) |
+| `EstanteLivros.tsx` | Estante em que cada integrante é um livro que abre e folheia. `Galhos.tsx`, a folhagem das laterais, está escondido na página |
+| `Acervo.tsx` | A página de pesquisa da produção. O acervo é um tronco sem fim que se arrasta para os lados: cada trecho é um ano, entalhado na casca, e cada publicação é uma folha (a forma diz o tipo). O tronco cresce sozinho, então nunca falta espaço. Uma régua embaixo mostra o ano em que se está. O ícone de filtro abre uma folha de herbário com tipo, ano e índice remissivo; ao lado fica o ordenar. Embaixo, a lista com resumo, PDF e referência em ABNT para copiar. Artes em `arte/mata` (`tronco`, `ramos`, `folhas-acervo` e `papel-filtro`) |
 | `PublicacaoCMS.tsx` | Leva cada item da coleção "Publicações" do CMS do Framer para o `Acervo`. Fica numa lista escondida da seção Produção |
 | `RevistaCapa.tsx` | Exemplar 3D avulso da revista. Fora da página: a edição atual agora é uma das folhas do `Acervo` |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural. No fim, as fotos se desfazem em vagalumes que formam os anéis do calendário. O título mede o espaço livre e nunca fica por baixo do globo |
@@ -54,5 +54,5 @@ Fontes: Cormorant Garamond (títulos) e Jost (textos).
 2. Clique em **New item** e preencha Título, Autoria, Tipo, Tema, Ano, Resumo, Palavras-chave e o PDF (ou um link).
 3. Publique o site.
 
-A folha nova no galho, os filtros, o índice remissivo e a referência em ABNT aparecem sozinhos. Não é preciso mexer na página nem criar capa.
+A folha nova no tronco, os filtros, o índice remissivo e a referência em ABNT aparecem sozinhos. Não é preciso mexer na página nem criar capa.
 Autoria: nome e sobrenome, separados por ponto e vírgula. Palavras-chave: também separadas por ponto e vírgula. Só uma publicação deve ficar marcada como edição atual.
