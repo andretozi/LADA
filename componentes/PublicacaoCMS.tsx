@@ -19,7 +19,7 @@ export default function PublicacaoCMS({ titulo, slug, autoria, tipo, tema, ano, 
         r.itens.set(chave, { slug, title: titulo, authors: autoria || "", kind: tipo || "Artigo", theme: tema || "", year: String(ano || ""), abstract: resumo || "", words: palavras || "", where: onde || "", file: pdf || "", link: link || "", current: !!atual, citation: citacao || "" }); avisa()
         return () => { r.itens.delete(chave); avisa() }
     }, [titulo, slug, autoria, tipo, tema, ano, resumo, palavras, onde, pdf, link, atual, citacao])
-    return <article style={{ ...style, overflow: "hidden" }}><h3>{titulo}</h3><p>{[autoria, tipo, tema, ano, onde].filter(Boolean).join(", ")}</p><p>{resumo}</p></article>
+    return <article aria-hidden style={{ ...style, overflow: "hidden" }}><h3>{titulo}</h3><p>{[autoria, tipo, tema, ano, onde].filter(Boolean).join(", ")}</p><p>{resumo}</p></article>
 }
 PublicacaoCMS.displayName = "Publicação do CMS"
 PublicacaoCMS.defaultProps = { titulo: "", slug: "", autoria: "", tipo: "Artigo", tema: "", ano: "", resumo: "", palavras: "", onde: "", pdf: "", link: "", atual: false, citacao: "" }
