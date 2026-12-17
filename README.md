@@ -11,7 +11,7 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 | `Menu.tsx` | Menu de vidro flutuante, com rolagem suave até as seções e passagem em anéis para a entrada; qualquer link para `#quero-participar` abre a ficha de inscrição |
 | `TextoLuz.tsx` | Texto formado por pontos de vagalume. Fora da página: as frases agora fazem parte da `ArvoreLuz` |
 | `Eixos.tsx` | "O que fazemos" em quatro nomes grandes. Fora da página: os ícones agora ficam nos galhos da `ArvoreLuz` |
-| `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: os vagalumes escrevem as frases de Quem somos, descem e montam a árvore; "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e Nossa rede embaixo da terra. Subindo a página, ela se desmonta |
+| `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: as frases de Quem somos brotam de um cipó, letra por letra, sobre um rio, uma mata e uma muda; a muda vira a árvore, com "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e Nossa rede embaixo da terra. Subindo a página, tudo se desfaz |
 | `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
 | `Acervo.tsx` e `RevistaCapa.tsx` | Busca da produção científica e exemplar 3D da revista |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural. No fim, as fotos se desfazem em vagalumes que formam os anéis do calendário |
