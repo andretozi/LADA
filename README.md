@@ -6,14 +6,15 @@ Código e artes do site institucional. O site é montado e publicado no Framer; 
 
 | Arquivo | O que faz |
 |---|---|
-| `Mundo.tsx` | O cenário inteiro do site: a serra com o nome LADA, o mergulho na mata com a rolagem e a luz que muda em cada seção, com vaga-lumes, araras, borboletas e bichos que passam |
+| `Mundo.tsx` | O cenário inteiro do site: a serra com o nome LADA, o mergulho na mata com a rolagem e a luz que muda em cada seção, com vaga-lumes, araras e bichos que passam (borboletas são opcionais, desligadas) |
 | `IguanaViva.tsx` + `iguana.bin` | Iguana 3D que anda pela tela, pula no cursor, fica pendurada até cansar e cai |
 | `Menu.tsx` | Menu de vidro flutuante, com rolagem suave até as seções e passagem em anéis para a entrada; qualquer link para `#quero-participar` abre a ficha de inscrição |
 | `TextoLuz.tsx` | Texto formado por pontos de vagalume. Fora da página: as frases agora fazem parte da `ArvoreLuz` |
 | `Eixos.tsx` | "O que fazemos" em quatro nomes grandes. Fora da página: os ícones agora ficam nos galhos da `ArvoreLuz` |
-| `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: cada letra das frases de Quem somos vem do fundo da tela e desabrocha como uma flor, sobre um rio, uma mata e uma muda; a muda vira a árvore, com "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e os links das redes embaixo da terra. Árvores, sub-bosque, pedras e folhas da copa vêm de `arte/mata` (`mata`, `chao` e `tufos`) Subindo a página, tudo se desfaz |
+| `ArvoreLuz.tsx` | A figueira da LADA, em 3D (WebGL), guiada pela rolagem nos dois sentidos: cada letra das frases de Quem somos vem do fundo da tela dentro de um broto que se abre em folhas e florzinhas claras, sobre um rio, uma mata e uma muda; a muda vira a árvore, com "O que fazemos" na copa, Visão e Missão nos galhos, Valores na raiz e os links das redes embaixo da terra. Árvores, sub-bosque, pedras e folhas da copa vêm de `arte/mata` (`mata`, `chao`, `tufos` e `folhas`) Subindo a página, tudo se desfaz |
 | `EstanteLivros.tsx` + `Galhos.tsx` | Estante em que cada integrante é um livro que abre e folheia, com folhagem nas laterais |
-| `Acervo.tsx` e `RevistaCapa.tsx` | Busca da produção científica e exemplar 3D da revista |
+| `Acervo.tsx` | A página de pesquisa da produção: busca por título, autor, tema ou palavra do resumo, filtros com quantidade, resultados por ano e o exemplar 3D da publicação escolhida, com ficha, PDF e citação em ABNT montada pelo site |
+| `RevistaCapa.tsx` | Exemplar 3D avulso da revista. Fora da página: agora a edição atual é um dos exemplares do `Acervo` |
 | `GloboFotos.tsx` | Globo feito só das fotos: rolar, arrastar, clicar ou ver em mural. No fim, as fotos se desfazem em vagalumes que formam os anéis do calendário. O título mede o espaço livre e nunca fica por baixo do globo |
 | `Agenda.tsx` | O ano como anéis de uma árvore: cada atividade é um broto, e dá para girar, clicar e salvar a data (.ics) |
 | `JardimVintage.tsx` | Flores de aquarela que brotam por onde o cursor passa e somem sozinhas depois de alguns segundos (`vida`, `maximo`), só em Faça Parte e Contato |

@@ -1,4 +1,4 @@
-// A figueira da LADA: uma cena só, guiada pela rolagem. Cada letra das frases vem do fundo da tela e desabrocha como uma flor, sobre um rio, uma mata e uma muda;
+// A figueira da LADA: uma cena só, guiada pela rolagem. Cada letra das frases vem do fundo da tela dentro de um broto que se abre em folhas, sobre um rio, uma mata e uma muda;
 // a muda vira uma árvore em 3D, e a câmera percorre a copa (o que fazemos), um galho (visão), o tronco (missão), as raízes (valores) e a rede embaixo da terra.
 // Tudo depende só da posição da rolagem: ao voltar, a árvore se desfaz, a muda fecha as folhas e as letras voltam a ser botões.
 import * as React from "react"
@@ -194,7 +194,7 @@ const chegaAgua = (s: number) => -0.34 + 0.36 * s
 
 
 /** Recortes [x, y, largura, altura] das folhas de arte: árvores em "mata"; sub-bosque, forração e pedras em "chao". */
-const ARTE = { mata: "https://framerusercontent.com/images/JgisEU82JaxgK6ZaiQZA9ot1Qos.webp", chao: "https://framerusercontent.com/images/zMpdZY16Tt0GK8GV332czh9iO4.webp", tufos: "https://framerusercontent.com/images/UDhoAPet1sLXvbJ5vO28m0ECUvE.webp" }, FOLHA = { mata: [2048, 1532], chao: [2048, 954] }
+const ARTE = { mata: "https://framerusercontent.com/images/JgisEU82JaxgK6ZaiQZA9ot1Qos.webp", chao: "https://framerusercontent.com/images/zMpdZY16Tt0GK8GV332czh9iO4.webp", tufos: "https://framerusercontent.com/images/UDhoAPet1sLXvbJ5vO28m0ECUvE.webp", folhas: "https://framerusercontent.com/images/l9RqAA2TB2V40FqvbG8OoM0o9s.webp" }, FOLHA = { mata: [2048, 1532], chao: [2048, 954] }
 const ARV: Record<string, number[]> = { j: [2, 2, 832, 760], d: [840, 2, 571, 760], p: [1417, 2, 453, 760], i: [2, 768, 735, 700], a: [743, 768, 632, 760] } // jequitibá, dossel, palmeiras, ipê, araucária
 const FAIXA = [0, 0, 2048, 412], FORRA = [0, 416, 2048, 302], ROCHA = [[2, 722, 334, 179], [342, 722, 334, 206], [682, 722, 334, 228], [1022, 722, 334, 165], [1362, 722, 334, 200], [1702, 722, 334, 174]]
 interface Peca { x: number; y: number; z: number; w: number; h: number; b: number; fase: number; tipo: 0 | 1 | 2; uv: number[]; nev: number; esc: number; e: number; d: number; ordem: number }
@@ -231,7 +231,7 @@ function clareira(m: boolean, vis: number, asp: number) {
     return { atras: pecas(A), frente: pecas(F) }
 }
 
-/** Uma flor: seis pétalas de fora, cinco de dentro e o miolo. Cada ponto diz só em que pétala está e onde; quem dobra a pétala é a placa de vídeo. */
+/** Um ramo: sete folhas de fora, quatro brotos de folha e lugar para botões e florzinhas. Cada ponto diz só em que folha está e onde; quem dobra a folha é a placa de vídeo. */
 function petalas() { const a: number[] = [], C = 4, N = 7; for (let k = 0; k < 18; k++) for (let j = 0; j < (k > 10 ? 4 : N); j++) for (let i = 0; i < (k > 10 ? 1 : C); i++) for (const [x, y] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) a.push(((i + x) / (k > 10 ? 1 : C)) * 2 - 1, (j + y) / (k > 10 ? 4 : N), k); return new Float32Array(a) }
 
 /** A muda: nasce onde depois cresce o tronco. */
@@ -315,18 +315,22 @@ vec3 nova=mix(Pq[i*2+1],Pq[i*2],q.b+.15),c=mix(nova,Ct*(.92+.1*lu),smoothstep(.1
 float so=texture(X0,T-vec2(.02,.026)*Y.z*R/Tx*.9).a*smoothstep(.6,.95,D.x)*.34;
 if(D.y>0.){vec2 w=T*Tx/(Y.z*R*.05),i=floor(w);float md=9.,mh=0.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 k=i+vec2(a,b);vec2 j=vec2(h3(vec3(k,1.7)),h3(vec3(k,4.1)));float di=length((w-k-j)*vec2(1.,.8));if(di<md){md=di;mh=h3(vec3(k,8.3));}}float e=clamp(D.y*1.75-mh*.75,0.,1.);al*=smoothstep((1.-e)*1.3,(1.-e)*1.3-.22,md)*(1.-e*.4);so*=1.-min(1.,D.y*2.5);}
 o=vec4(c*al,al+so*(1.-al));}`
-// a flor de cada letra: o botão abre, a letra sai do miolo e as pétalas caem
+// o ramo de cada letra: as folhas se abrem como um botão, a letra sai do miolo e depois elas caem; entre elas, poucos brotos e florzinhas claras
 const FLO_V = COMUM + VEM + `layout(location=0)in vec3 g;out vec3 N,X;flat out vec3 I;
 float h(float a){return fract(sin(a*91.7+f.z*37.1)*4371.3);}
-vec3 pe(float u,float v,float o,float la){float a=mix(.62,1.,o),b=mix(-1.45,.88,o);b=abs(b)<.03?.03:b;float al=a+b*v,ro=(cos(a)-cos(al))/b,z=(sin(al)-sin(a))/b,w=la*pow(max(sin(3.1416*(.05+.91*pow(v,.82))),0.),.72)*(1.-.12*u*u*smoothstep(.6,1.,v)),x=w*u,an=x/(ro+.2);vec3 n=vec3(-cos(al),0.,sin(al)),p=vec3(ro,x,z)+n*(u*u*w*.5*(1.-.5*o)+sin(u*4.+v*5.)*.035*v*o);return mix(vec3(ro*cos(an),(ro+.06)*sin(an),z),p,smoothstep(.05,.7,o));}
-void main(){vec2 c=vem();float k=g.z,x=.8+1.15*(d.y>0.?1.:d.y+1.),ca=k<5.5?0.:k<10.5?1.:2.,tam=ca<.5?1.:ca<1.5?.66:.36,la=ca<.5?.47:ca<1.5?.42:.045,fi=ca<.5?k/6.:ca<1.5?(k-6.)/5.+.1:(k-11.)/7.,o=clamp(smoothstep(.12,.8,d.x)*1.35-.28*ca-.1*h(k),0.,1.)*(ca>1.5?.62:1.),cai=clamp((x-.86-.42*h(k+3.))/.62,0.,1.);
-float v=g.y,u=g.x;vec3 p=pe(u,v,o,la),n=cross(pe(u+.04,v,o,la)-p,pe(u,v+.03,o,la)-p);n=normalize(n*(n.z<0.?-1.:1.));
-if(ca<1.5&&cai>0.){float a=cai*(2.5+5.*h(k+1.))*(h(k+5.)>.5?1.:-1.),co=cos(a),si=sin(a);p.x-=.5;p.xz=mat2(co,si,-si,co)*p.xz;n.xz=mat2(co,si,-si,co)*n.xz;a*=.6;co=cos(a);si=sin(a);p.yz=mat2(co,si,-si,co)*p.yz;n.yz=mat2(co,si,-si,co)*n.yz;p.x+=.5;}
-float a=fi*6.28318+fract(f.z)*6.+(1.-d.x)*2.2,co=cos(a),si=sin(a);mat2 m=mat2(co,si,-si,co);p.xy=m*p.xy;n.xy=m*n.xy;a=(h(1.)-.5)*.8;co=cos(a);si=sin(a);p.xz=mat2(co,si,-si,co)*p.xz;n.xz=mat2(co,si,-si,co)*n.xz;a=-.22+(h(2.)-.5)*.5;co=cos(a);si=sin(a);p.yz=mat2(co,si,-si,co)*p.yz;n.yz=mat2(co,si,-si,co)*n.yz;
-float es=f.x*.56*ps*smoothstep(0.,.2,d.x)*tam*(ca>1.5?1.-smoothstep(.95,1.35,x):1.-smoothstep(.6,1.,cai));vec2 w=c+p.xy*es*(1.+p.z*.16)+vec2((h(k+7.)-.5)*1.5*cai+sin(cai*7.+h(k)*20.)*.13*cai,-.15*cai-1.5*cai*cai+.5*h(k+9.)*cai)*f.x;
-gl_Position=d.x<=.001||es<=.01?vec4(2,2,2,1):vec4(w/(S*.5),.3-fract(f.z*5.3)*.9-p.z*.14-ca*.03+(1.-ps)*.7,1.);N=n;X=vec3(u,v,smoothstep(0.,.75,d.x));I=vec3(ca,f.z,h(k));}`
-const FLO_F = COMUM + TOM + `in vec3 N,X;flat in vec3 I;out vec4 o;uniform vec3 O,Pq[6];void main(){int i=int(I.y);vec3 n=normalize(N),a=Pq[i*2],b=Pq[i*2+1],c;float v=X.y,lu=.5+.5*dot(n,normalize(vec3(-.45,.7,.55)));if(I.x>1.5)c=mix(vec3(.5,.36,.1),vec3(1.,.84,.4),smoothstep(.3,1.,v));else{c=mix(b*.62,b,smoothstep(0.,.35,v));c=mix(c,a*.9,smoothstep(.34,1.,v)*.78);c*=1.-.13*smoothstep(.55,1.,abs(sin(X.x*9.+X.x*v*3.)))*(1.-v*.6);c=mix(c,vec3(1.,.86,.5),smoothstep(.2,.02,v)*.6);c*=.94+.12*I.z;}
-c*=(.42+.78*lu)*mix(.55,1.,smoothstep(0.,.5,v));c+=a*pow(1.-abs(n.z),2.)*.16;c=mix(c,c*c*1.15,.35);c=mix(bruma(),c,X.z);o=vec4(c,1.);}`
+vec3 pe(float u,float v,float o){float a=mix(.62,1.02,o),b=mix(-1.45,.8,o);b=abs(b)<.03?.03:b;float al=a+b*v,ro=(cos(a)-cos(al))/b,z=(sin(al)-sin(a))/b,x=.5*u,an=x/(ro+.3);vec3 n=vec3(-cos(al),0.,sin(al)),p=vec3(ro,x,z)+n*(abs(u)*.13*(1.-.45*o)+sin(u*3.+v*6.)*.018*o);return mix(vec3(ro*cos(an),(ro+.05)*sin(an),z),p,smoothstep(.05,.6,o));}
+void main(){vec2 c=vem();float k=g.z,x=.8+1.15*(d.y>0.?1.:d.y+1.),ca=k<6.5?0.:k<10.5?1.:k<13.5?2.:3.,fr=floor(f.z),u=g.x,v=g.y,cai=clamp((x-.86-.42*h(k+3.))/.62,0.,1.);
+float tam=ca<.5?.86+.34*h(k+11.):ca<1.5?.6+.16*h(k+11.):ca<2.5?.6:.42,fi=ca<.5?(k+.35*h(k+12.))/7.:ca<1.5?(k-7.)/4.+.09:h(k+13.),o=clamp(smoothstep(.1,.78,d.x)*1.4-.22*min(ca,2.)-.14*h(k),0.,1.)*(ca>1.5?.8:1.);
+float cor=h(k+21.)<.55?(fr<.5?2.:fr<1.5?1.:3.):0.,id=ca<.5?floor(h(k+22.)*6.):ca<1.5?5.+floor(h(k+22.)*3.):ca<2.5?8.+cor:12.+cor,tem=ca<1.5?1.:step(h(k+23.),ca<2.5?.26:.27);
+vec3 p,n;if(ca>2.5){p=vec3((v-.5),u*.5,.12*dot(vec2(v-.5,u*.5),vec2(v-.5,u*.5)));n=vec3(0.,0.,1.);}else{p=pe(u,v,o);n=cross(pe(u+.05,v,o)-p,pe(u,v+.04,o)-p);n=normalize(n*(n.z<0.?-1.:1.));}
+if(cai>0.){float e=ca>2.5?0.:.5,a=cai*(2.5+5.*h(k+1.))*(h(k+5.)>.5?1.:-1.),co=cos(a),si=sin(a);p.x-=e;p.xz=mat2(co,si,-si,co)*p.xz;n.xz=mat2(co,si,-si,co)*n.xz;a*=.6;co=cos(a);si=sin(a);p.yz=mat2(co,si,-si,co)*p.yz;n.yz=mat2(co,si,-si,co)*n.yz;p.x+=e;}
+if(ca>2.5)p+=vec3(1.05+.75*h(k+14.),0.,.55);
+float a=fi*6.28318+fract(f.z)*6.+(1.-d.x)*2.2+sin(M.y*1.1+k*2.+f.z*9.)*.035*M.w,co=cos(a),si=sin(a);mat2 m=mat2(co,si,-si,co);p.xy=m*p.xy;n.xy=m*n.xy;a=(h(1.)-.5)*.7;co=cos(a);si=sin(a);p.xz=mat2(co,si,-si,co)*p.xz;n.xz=mat2(co,si,-si,co)*n.xz;a=-.2+(h(2.)-.5)*.45;co=cos(a);si=sin(a);p.yz=mat2(co,si,-si,co)*p.yz;n.yz=mat2(co,si,-si,co)*n.yz;
+float es=f.x*.64*ps*smoothstep(0.,.2,d.x)*tam*tem*(ca>2.5?smoothstep(.5,.96,d.x):1.)*(1.-smoothstep(.6,1.,cai));vec2 w=c+p.xy*es*(1.+p.z*.16)+vec2((h(k+7.)-.5)*1.5*cai+sin(cai*7.+h(k)*20.)*.16*cai,-.15*cai-1.5*cai*cai+.5*h(k+9.)*cai)*f.x;
+gl_Position=d.x<=.001||es<=.01?vec4(2,2,2,1):vec4(w/(S*.5),.3-fract(f.z*5.3)*.8-p.z*.14-ca*.05+(1.-ps)*.7,1.);N=n;X=vec3(u,v,smoothstep(0.,.75,d.x));I=vec3(id,ca,h(k));}`
+const FLO_F = COMUM + TOM + `in vec3 N,X;flat in vec3 I;out vec4 o;uniform sampler2D X0;void main(){vec4 x=texture(X0,(vec2(mod(I.x,4.),floor(I.x/4.))+vec2(X.x*.5+.5,1.-X.y))/4.);float al=clamp((x.a-.5)/max(fwidth(x.a),.02)+.5,0.,1.);if(al<.06)discard;
+vec3 n=normalize(N),c=x.rgb/max(x.a,.05);float lu=.5+.5*dot(n,normalize(vec3(-.45,.7,.55)));if(I.y<1.5){c=mix(c,tom(c),.4);c*=(.34+.86*lu)*mix(.42,1.,smoothstep(0.,.45,X.y))*mix(.8,1.16,I.z);c+=vec3(.1,.15,.09)*pow(max(dot(n,normalize(vec3(-.2,.6,.78))),0.),14.)*.5;}
+else{c=mix(c,tom(c),.16);c*=(.5+.4*lu)*(I.y<2.5?mix(.5,1.,smoothstep(0.,.5,X.y)):1.);}c=mix(bruma(),c,X.z);o=vec4(c,al);}`
 // o rio
 const RIO_G = `float rC(float s){return S.x*.21*sin(s*6.2+2.1)*(.26+.74*s);}float rY(float s){return mix(.15,.6,pow(s,1.75));}float rL(float s){return mix(.013,.37,pow(s,1.85))*S.x*(S.x<S.y?1.5:1.);}uniform vec3 Pd[8];uniform vec4 U;`
 const RIO_V = COMUM + RIO_G + `layout(location=0)in vec2 a;out vec2 v;void main(){v=vec2(a.x,a.y*2.1);vec2 p=vec2(rC(a.x)+v.y*rL(a.x),-rY(a.x)*S.y);p=(p-vec2(0.,U.w))*U.z+vec2(0.,U.w);gl_Position=vec4(p/(S*.5),0.,1.);}`
@@ -354,7 +358,7 @@ else{float i=smoothstep(k.x,k.x+.2,M.x)*(1.-smoothstep(k.y-.18,k.y,M.x));a=i*.08
 gl_Position=vec4(c/(S*.5),0.,1.);gl_PointSize=a<=.002?0.:z*R;A=vec4(a,gi,d,k.z);B=q.xw;}`
 const PET_F = COMUM + `in vec4 A;in vec2 B;out vec4 o;uniform vec3 O,Ct;void main(){vec2 u=gl_PointCoord-.5;u.y=-u.y;float r=length(u)*2.;
 if(A.w>1.5){float g=pow(max(1.-r,0.),1.8);o=vec4(vec3(.42,.62,.5)*g*A.x,g*A.x*.5);return;}if(A.w>.5){float n=smoothstep(.36,.1,r),g=pow(max(1.-r,0.),2.2);o=vec4(mix(O,vec3(1.,.98,.86),n)*(n+g*.6)*A.x,0.);return;}
-float c=cos(A.y),s=sin(A.y);u=mat2(c,s,-s,c)*u;u.x/=A.z;float y=u.y*2.,w=.36*pow(max(1.-y*y,0.),.6)*(1.-.42*y),al=smoothstep(w,w-.09,abs(u.x))*A.x;vec3 k=mix(Ct,B.x>.72?O:B.x>.5?vec3(.95,.8,.62):Ct,.85)*(.74+.3*y+.22*A.z);k*=1.-.2*smoothstep(.05,0.,abs(u.x));o=vec4(k*al,al);}`
+float c=cos(A.y),s=sin(A.y);u=mat2(c,s,-s,c)*u;u.x/=A.z;float y=u.y*2.,w=.36*pow(max(1.-y*y,0.),.6)*(1.-.42*y),al=smoothstep(w,w-.09,abs(u.x))*A.x;vec3 k=mix(Ct,B.x>.7?vec3(.36,.52,.27):B.x>.45?vec3(.62,.74,.47):Ct,.88)*(.74+.3*y+.22*A.z);k*=1.-.2*smoothstep(.05,0.,abs(u.x));o=vec4(k*al,al);}`
 // vagalumes: saem da última frase e montam a figueira
 const VAG_V = COMUM + VE + `layout(location=0)in vec2 t3;layout(location=1)in vec3 alvo;layout(location=2)in vec4 q;uniform float F;out float L,B;
 float E(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
@@ -410,7 +414,7 @@ function cena(cv: HTMLCanvasElement, raiz: HTMLElement, palco: HTMLElement, esta
     let obra = 0; const executa = (g: Generator<boolean | void, void, void>) => { const id = ++obra; if (estatico) { while (!g.next().done); return } const fatia = () => { if (!vivo || id !== obra) return; const t0 = performance.now(); while (performance.now() - t0 < 8) { const z = g.next(); if (z.done) return; if (z.value) break } window.setTimeout(fatia, 4) }; window.setTimeout(fatia, 0) }
     function* ergue(med: Medidas, q: Parameters<typeof letras>[1], dp: number): Generator<boolean | void, void, void> { for (const o of todos) { while (!o.ok && par && !estatico && !gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) yield true; confere(o); yield } const pt: { p?: ReturnType<typeof acaso>; z: number[] } = { z: [] }; if (!estatico) yield* frasesEmCena(q, dp, pt); { const q = clareira(m, LONGE.vis, W / H), g = [4, 4, 4, 4]; atras = copias(grade, 2, q.atras, g); frente = copias(grade, 2, q.frente, g) } yield; const A = yield* plantar(med); mad = malha(A.V, [3, 3, 4, 3], A.I); yield; fol = malha(A.L, [3, 4, 4, 2]); yield; if (!estatico && pt.p) luzes(pt.p, pt.z, A); yield; if (estatico) return
         // desenha cada momento uma vez num ponto só da tela, para a placa de vídeo já conhecer tudo quando a rolagem chegar lá
-        for (const fim = performance.now() + 7000; !(foto.mata && foto.chao && foto.tufos) && performance.now() < fim; ) yield true
+        for (const fim = performance.now() + 7000; !(foto.mata && foto.chao && foto.tufos && foto.folhas) && performance.now() < fim; ) yield true
         for (const x of [0.1, 0.9, 1.5, 1.9, 2.4, 3, 4.4, 6.5, 8.6]) { const antes = T; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); T = x; pinta(); T = antes; gl.disable(gl.SCISSOR_TEST); pinta(); yield true } }
     /** Tudo o que só existe nas frases: letras, flores, rio, mata, muda e pétalas. */
     function* frasesEmCena(q: Parameters<typeof letras>[1], dp: number, sai: { p?: ReturnType<typeof acaso>; z: number[] }): Generator<void, void, void> {
@@ -437,9 +441,9 @@ function cena(cv: HTMLCanvasElement, raiz: HTMLElement, palco: HTMLElement, esta
     }
     const solta = (l: Letra, c: number, d: number) => c + (d - c) * 0.42 * (l.i / Math.max(1, l.n - 1)) // quando cada letra começa a se desfazer
     const camera = (T: number) => { let { cx, cy, vis: v } = LONGE, l = Math.log(v), g = calmo ? 0 : -1.2 * (1 - passo(2.2, 3.7, T)); PARA.forEach((p, i) => { const f = lim((T - SAI[i]) / (CHEGA[i] - SAI[i])), u = suave(f); cx = mix(cx, p.cx, u); cy = mix(cy, p.cy, u); l = mix(l, Math.log(p.vis), u); if (!calmo) g += (i % 2 ? -1 : 1) * (i === 4 ? 0.12 : 0.26) * Math.sin(Math.PI * f) }); return { cx, cy, vis: Math.exp(l), g: g + gx * (calmo ? 0.02 : 0.05) } }
-    const IPE = [[1, 0.9, 0.52], [0.93, 0.66, 0.2]], TEMA = [{ f: [[0.94, 0.9, 1], [0.6, 0.5, 0.84]], t: [0.82, 1.06, 0.98] }, { f: [[1, 0.9, 0.88], [0.9, 0.48, 0.46]], t: [0.95, 1.02, 0.86] }, { f: IPE, t: [1.04, 1.04, 0.86] }]
+    const IPE = [[1, 0.9, 0.52], [0.93, 0.66, 0.2]], VERDE = [[0.8, 0.88, 0.66], [0.38, 0.53, 0.29]] // cada letra nasce verde, como broto, e clareia
     const usa = (p: Programa, c: { cx: number; cy: number; vis: number; g: number }, vento = VENTO) => { const D = (c.vis * FO) / 2; gl.useProgram(p.p); gl.uniform4f(p.u.C, c.cx, c.cy, D, c.g); gl.uniform4f(p.u.K, (FO * H) / W, FO, D * 0.1, D * 3 + 3600); gl.uniform4f(p.u.M, T, t, vel * (calmo ? 0.4 : 1), estatico ? 0 : vento); gl.uniform2f(p.u.S, W, H); gl.uniform1f(p.u.R, dpr); p.u.O && gl.uniform3f(p.u.O, O[0], O[1], O[2]); p.u.Ct && gl.uniform3f(p.u.Ct, CT[0], CT[1], CT[2]); p.u.TI && gl.uniform3f(p.u.TI, 1, 1, 1); p.u.P1 && gl.uniform3f(p.u.P1, IPE[0][0], IPE[0][1], IPE[0][2]); p.u.P2 && gl.uniform3f(p.u.P2, IPE[1][0], IPE[1][1], IPE[1][2]); p.u.Pt && gl.uniform4f(p.u.Pt, 1e6, 1e6, 0, 1) }
-    const tex = (p: Programa, nome: string, t: WebGLTexture, i: number) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u[nome], i) }, PQ = new Float32Array(TEMA.flatMap((q) => q.f.flat()))
+    const tex = (p: Programa, nome: string, t: WebGLTexture, i: number) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u[nome], i) }, PQ = new Float32Array([0, 1, 2].flatMap(() => VERDE.flat()))
     /** Desenha uma parte da mata: al é a força, ne quanto de névoa cobre tudo. */
     const arte = (q: Copias | null, c: { cx: number; cy: number; vis: number; g: number }, al: number, ne: number) => { const A = foto.mata, B = foto.chao; if (!q || !A || !B || al <= 0.002) return; usa(pArt, c); tex(pArt, "X0", A.t, 0); tex(pArt, "X1", B.t, 1); gl.uniform1f(pArt.u.Al, al * Math.min(A.a, B.a)); gl.uniform1f(pArt.u.Ne, ne); gl.bindVertexArray(q.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, q.n, q.q) }
     const TELA = { cx: 0, cy: 0, vis: 1, g: 0 }
@@ -455,10 +459,10 @@ function cena(cv: HTMLCanvasElement, raiz: HTMLElement, palco: HTMLElement, esta
         const plano = { ...c, g: calmo ? c.g : c.g + 1.2 * (1 - passo(2.2, 3.7, T)) }, chega = passo(FR[2][0] - 0.06, FR[2][0] + 0.26, T), some = 1 - passo(0, 0.5, saida), alto = c.cy > -1100
         if (alto) arte(atras, plano, (estatico ? 1 : chega) * some, (1 - chega) * 0.8)
         if (T > 1.3 && pTel.ok) { gl.depthMask(false); usa(pTel, c); gl.uniform3f(pTel.u.X, passo(FR[2][0] - 0.04, FR[2][0] + 0.3, T) * (1 - passo(0, 0.75, saida)), passo(2.3, 3.4, T), saida); gl.bindVertexArray(nada); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true) }
-        // 3. a muda e as frases: cada letra sai do miolo de uma flor
+        // 3. a muda e as frases: cada letra sai do miolo de um ramo que se abre
         if (!estatico && T < 2.75 && LE && pet) { gl.enable(gl.DEPTH_TEST)
             if (broto && T > FR[2][0] - 0.02) { usa(pPla, tela); gl.uniform4f(pPla.u.U, passo(2.26, 2.62, T), 1, 0, 0); gl.uniform4f(pPla.u.Pt, rato.x, rato.y, lim(rato.vx * 0.5, -0.35, 0.35), H * 0.2); gl.uniform3f(pPla.u.TI, 0.84, 0.92, 0.84); gl.bindVertexArray(broto.v); gl.drawElements(gl.TRIANGLES, broto.n, gl.UNSIGNED_INT, 0) }
-            if (T < FR[2][2]) { gl.clear(gl.DEPTH_BUFFER_BIT); usa(pFlo, tela); gl.uniform2fv(pFlo.u.Vp, fuga); gl.uniform3fv(pFlo.u.Pq, PQ); gl.bindVertexArray(LE.vf); gl.drawArraysInstanced(gl.TRIANGLES, 0, LE.nf, letra.length) } gl.disable(gl.DEPTH_TEST)
+            if (T < FR[2][2] && foto.folhas) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); usa(pFlo, tela); tex(pFlo, "X0", foto.folhas.t, 0); gl.uniform2fv(pFlo.u.Vp, fuga); gl.bindVertexArray(LE.vf); gl.drawArraysInstanced(gl.TRIANGLES, 0, LE.nf, letra.length); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND) } gl.disable(gl.DEPTH_TEST)
             usa(pLet, tela); tex(pLet, "X0", LE.t, 0); gl.uniform2f(pLet.u.Tx, LE.tw, LE.th); gl.uniform2fv(pLet.u.Vp, fuga); gl.uniform3fv(pLet.u.Pq, PQ); gl.bindVertexArray(LE.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 60, letra.length)
             usa(pPet, tela); gl.bindVertexArray(pet.v); gl.drawArrays(gl.POINTS, 0, pet.n) }
         // 4. a figueira, com as plantas da frente cobrindo o pé do tronco

@@ -9,7 +9,7 @@ interface Props { palavra: string; cor: string; cenas: Cena[]; vento: number; se
 const CENAS: Cena[] = [
     { secao: "a-liga", sombra: "#06130c", meio: "#21483a", luz: "#cbdcb9", frente: "#030b06", claro: 0.5, chao: 0.24, vagalumes: 0.6, borboletas: 0, papel: 0, bichos: "onca, quati" },
     { secao: "quem-somos", sombra: "#0c0a06", meio: "#352c15", luz: "#e2ab5c", frente: "#050602", claro: 0.6, chao: 0.17, vagalumes: 1, borboletas: 0, papel: 0, bichos: "tamandua, onca" },
-    { secao: "producao", sombra: "#93ab92", meio: "#cfdbc1", luz: "#f8f5e8", frente: "#a3b89e", claro: 1, chao: 0.2, vagalumes: 0, borboletas: 1, papel: 0, bichos: "capivara" },
+    { secao: "producao", sombra: "#93ab92", meio: "#cfdbc1", luz: "#f8f5e8", frente: "#a3b89e", claro: 1, chao: 0.2, vagalumes: 0, borboletas: 0, papel: 0, bichos: "capivara" },
     { secao: "eventos", sombra: "#040b10", meio: "#12333a", luz: "#7fb9b0", frente: "#02070a", claro: 0.6, chao: 0.2, vagalumes: 0.9, borboletas: 0, papel: 0, bichos: "lobo, anta" },
     { secao: "agenda", sombra: "#12090a", meio: "#54231f", luz: "#eeb27a", frente: "#0a0405", claro: 0.6, chao: 0.22, vagalumes: 0.5, borboletas: 0, papel: 0, bichos: "onca, tamandua, anta" },
     { secao: "faca-parte", sombra: "#d9c8a4", meio: "#ebe0c8", luz: "#f6eedc", frente: "#d8c7a2", claro: 1, chao: 0, vagalumes: 0, borboletas: 0, papel: 1, bichos: "" },
@@ -257,7 +257,7 @@ export default function Mundo({ palavra = "LADA", cor = "#F4EFE3", cenas = CENAS
             await Promise.all([pega("serra", cel ? 1600 : 2560), pega("copas", cel ? 1800 : 2800), Promise.race([(document as any).fonts?.load(`500 120px "Cormorant Garamond"`, palavra), new Promise((r) => setTimeout(r, 2500))])])
             if (morto) return; mede(); fazLetras(); secoes(); yS = window.scrollY; pronto = true; cv.style.opacity = "1"; if (pe.current) pe.current.style.opacity = "0"
             setTimeout(() => { if (!morto && tx.arara && qS < 0.06) revoada(9, W * 0.74, g0().y, -150, 0.34) }, 2300)
-            await pega("arara", 1536); await pega("nevoa", cel ? 1280 : 2048); await Promise.all([pega("portal1", cel ? 1280 : 2560), pega("portal2", cel ? 1280 : 2560), pega("moita", cel ? 2048 : 3072, { espelha: 1 }), pega("bichos", 2048), pega("morpho", 512)])
+            await pega("arara", 1536); await pega("nevoa", cel ? 1280 : 2048); await Promise.all([pega("portal1", cel ? 1280 : 2560), pega("portal2", cel ? 1280 : 2560), pega("moita", cel ? 2048 : 3072, { espelha: 1 }), pega("bichos", 2048), lista.some((c) => c.borboletas > 0.02) ? pega("morpho", 512) : null])
         })()
         const g0 = () => ({ y: H - geo().mh * 0.82 })
         mede(); vis(); window.addEventListener("resize", rz); window.addEventListener("pointermove", mv, { passive: true }); document.addEventListener("visibilitychange", vis)
